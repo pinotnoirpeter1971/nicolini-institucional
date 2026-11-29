@@ -1,7 +1,7 @@
 /*
  * LABORATÓRIO: as leituras de Produtos do SDK, respondidas com os dados
  * simulados. Mesmos nomes, mesmas entradas e mesmas saídas das funções do SDK
- * (src/engine/sdk-0.8.0), inclusive o 404 como `RestaurantsPublicError`.
+ * (src/engine/sdk-0.9.0), inclusive o 404 como `RestaurantsPublicError`.
  * O `cenario` é só do laboratório (`?simular=vazio`): o SDK não tem.
  */
 import {
@@ -9,7 +9,7 @@ import {
   type PublicProductCardData,
   type PublicProductData,
   type PublicProductPageData,
-} from '../sdk-0.8.0/index.js';
+} from '../sdk-0.9.0/index.js';
 import { categoriasDeProdutos, departamentoDoProduto, produtos, slugDaOrigem, subcategoriasDeProdutos } from './dados';
 
 export type Cenario = { vazio?: boolean };

@@ -2,8 +2,8 @@
  * A camada única entre as páginas e o Engine, no servidor (SPEC-SITE §3.1).
  * Nenhuma página chama o Engine por conta própria: passa por aqui.
  *
- * Blog e eventos: lidos do Engine pelo SDK, no laboratório e em produção (o
- * laboratório aponta para o staging por NEXT_PUBLIC_ENGINE_URL e
+ * Blog, eventos e páginas: lidos do Engine pelo SDK, no laboratório e em
+ * produção (o laboratório aponta para o staging por NEXT_PUBLIC_ENGINE_URL e
  * NEXT_PUBLIC_ENGINE_CASA).
  *
  * Produtos (Etapa 3, catálogo): lê do Engine pelo SDK, com tempo limite, o
@@ -16,6 +16,7 @@
 import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
 import type {
+  BlogPageData,
   BlogPostData,
   BlogPostKind,
   BlogPostsPage,
@@ -25,18 +26,20 @@ import type {
   PublicProductIndexEntry,
   PublicProductPageData,
   PublicMediaData,
-} from './sdk-0.8.0/index.js';
+} from './sdk-0.9.0/index.js';
 import {
   RestaurantsPublicError,
   fetchBlogCategories,
   fetchBlogIndex,
+  fetchBlogPage,
+  fetchBlogPages,
   fetchBlogPost,
   fetchBlogPosts,
   fetchPublicProduct,
   fetchPublicProductCategories,
   fetchPublicProductIndex,
   fetchPublicProducts,
-} from './sdk-0.8.0/index.js';
+} from './sdk-0.9.0/index.js';
 import { casaNoEngine, engineUrl, laboratorio } from '../site';
 
 export type Cenario = { vazio?: boolean };
@@ -240,6 +243,27 @@ export async function materias(filtro: { kind: BlogPostKind; category?: string; 
 
 /** A matéria inteira (uma chamada por renderização, mesmo lida pelos metadados e pela página). */
 export const materia = cache(async (slug: string): Promise<BlogPostData | null> => ouVazioNoBuild(() => noEngine(() => fetchBlogPost({ ...doBlog(), slug })), null));
+
+/* ── Páginas (Engine D-157) ───────────────────────────────────────────────── */
+
+/*
+ * Páginas próprias do site (ex.: /bistro/eventos), escritas no painel em Sites
+ * → Páginas. Moram no Blog do Engine, mas fora das listas e do índice dele. O
+ * índice delas é a porta do 404 barato da rota que pega todo endereço que não
+ * é página fixa: caminho fora dele não chega ao Engine. 404 do Engine (Blog
+ * desligado, ou Engine anterior às páginas) vira `null`, guardado como o resto.
+ */
+const paginasGuardadas = unstable_cache(() => ou404(noEngine(() => fetchBlogPages(doBlog()))), ['blog-paginas', engineUrl, casaNoEngine], { revalidate: GUARDA_S });
+
+/** As páginas no ar (caminho, título e a última alteração). `null`: Blog desligado ou Engine sem páginas. */
+export const indiceDePaginas = cache(() => noBuildSemEngine(paginasGuardadas));
+
+/** A página inteira pelo caminho, ou `null` se ela não está no ar (sem chamar o Engine fora do índice). */
+export const paginaDoSite = cache(async (caminho: string): Promise<BlogPageData | null> => {
+  const indice = await indiceDePaginas();
+  if (!indice?.some((p) => p.path === caminho)) return null;
+  return ouVazioNoBuild(() => noEngine(() => fetchBlogPage({ ...doBlog(), path: caminho })), null);
+});
 
 /* ── Abertura da home (Engine D-152) ──────────────────────────────────────── */
 

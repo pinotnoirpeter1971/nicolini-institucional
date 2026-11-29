@@ -152,9 +152,10 @@ export const casaDoSite: ItemDoMenu[] = [
 ];
 
 /* A navegação de dentro das áreas que têm a sua. O título abre o bloco no menu do celular. */
-export const navegacaoDaArea: Partial<Record<Area, { titulo: string; itens: { rotulo: string; href: string }[] }>> = {
+export const navegacaoDaArea: Partial<Record<Area, { titulo: string; raiz: string; itens: { rotulo: string; href: string }[] }>> = {
   bistro: {
     titulo: 'Bistrô',
+    raiz: '/bistro',
     itens: [
       { rotulo: 'O Bistrô', href: '#o-bistro' },
       { rotulo: 'Cardápio', href: '/menu/' },
@@ -164,6 +165,7 @@ export const navegacaoDaArea: Partial<Record<Area, { titulo: string; itens: { ro
   },
   evento: {
     titulo: 'Rustichella',
+    raiz: '/rustichella',
     itens: [
       { rotulo: 'O jantar', href: '#o-jantar' },
       { rotulo: 'Os convidados', href: '#os-convidados' },
@@ -179,6 +181,13 @@ export const navegacaoDaArea: Partial<Record<Area, { titulo: string; itens: { ro
  * completo ao rolar; nas outras ele já nasce completo.
  */
 export const paginasComAbertura = ['/', '/bistro', '/rustichella'];
+
+/*
+ * Os links da navegação da área que são âncoras (#o-bistro) valem na página da
+ * área; numa página de dentro dela (as páginas próprias, como /bistro/eventos,
+ * Engine D-157) levam à página da área, na âncora.
+ */
+export const hrefDaArea = (href: string, raiz: string, pathname: string) => (href.startsWith('#') && pathname !== raiz ? `${raiz}${href}` : href);
 
 /* O rodapé: as páginas da casa. */
 export const menuPrincipal: ItemDoMenu[] = [

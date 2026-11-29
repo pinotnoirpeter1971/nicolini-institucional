@@ -82,13 +82,17 @@ async function cenario(nome, casa, engineUrl, verificar) {
   const env = { ...process.env, NEXT_DIST_DIR: dist, NEXT_PUBLIC_ENGINE_CASA: casa, NEXT_PUBLIC_ENGINE_URL: engineUrl };
   delete env.NEXT_PUBLIC_SITE_DADOS;
   /* Assíncrono: o proxy contador mora neste processo e precisa responder durante o build. */
-  const build = await new Promise((ok) => {
+  const construir = () => new Promise((ok) => {
     const p = spawn(next, ['build'], { cwd: raiz, env });
     let saida = '';
     p.stdout.on('data', (d) => (saida += d));
     p.stderr.on('data', (d) => (saida += d));
     p.on('close', (status) => ok({ status, stdout: saida }));
   });
+  /* Sob um agente de código, o Next 16 para um build em dois com um lembrete de atualização e pede para repetir
+   * o mesmo comando (o seguinte passa). Só nesse caso o teste repete, uma vez. */
+  let build = await construir();
+  if (build.status !== 0 && build.stdout.includes('Retry the same command to continue')) build = await construir();
   writeFileSync(join(raiz, 'tsconfig.json'), tsconfig);
   conferir('next build passa', build.status === 0, build.stdout.slice(-400));
   if (build.status !== 0) return;

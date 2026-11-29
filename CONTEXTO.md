@@ -1,5 +1,43 @@
 # Contexto — Site da Nicolini (institucional)
 
+## Páginas próprias (Engine D-157) — 29/11/2026
+
+Páginas de texto e fotos escritas no painel do Engine, em **Sites → Páginas**
+(feitas para os eventos privados: uma do Bistrô, uma do Empório; o conteúdo é
+de Pedro). Cada página mora no endereço escolhido no painel (`/eventos-privados`,
+`/bistro/eventos`…), fixo depois da primeira publicação.
+
+- **Rotas:** `app/bistro/[...caminho]` (moldura e tema do Bistrô) e
+  `app/(casa)/[...caminho]` (o resto, moldura do Empório), as duas por
+  `src/paginas/rota-da-pagina.tsx`. Só pegam o que não é página fixa nem
+  arquivo; página com o mesmo endereço de uma fixa (`/blog`, `/bistro`) nunca
+  aparece. Endereço fora do índice de páginas (`indiceDePaginas`, cache
+  compartilhado de 60 s) é 404 sem chamar o Engine; a página vem de
+  `paginaDoSite` (uma leitura, `fetchBlogPage`), guardada por 60 s (ISR).
+- **Tela:** `src/paginas/PaginaPropria.tsx` + `src/styles/pagina.css`. Abertura
+  com a capa (foto larga com o título; vídeo abaixo do título), corpo com os
+  blocos do Blog e, se a página tiver WhatsApp ligado, o botão no fim. No
+  computador o botão também está na abertura; no celular há uma barra
+  (`src/ui/BarraDoWhatsapp.tsx`) que aparece depois da abertura e some quando o
+  botão do fim entra na tela. Nunca bolha flutuante: o botão flutuante da
+  moldura (`.whatsapp-fab`) some nas páginas com WhatsApp e fica nas sem.
+- **Galeria:** bloco novo do Blog (várias fotos), em páginas e matérias
+  (`src/ui/Blocos.tsx`, grade em `blog.css` sem buraco: com 4, 7… fotos a
+  primeira ocupa a linha no computador; no celular, número ímpar idem).
+- **Cabeçalho do Bistrô em subpágina:** as âncoras da área (`#o-bistro`…) viram
+  `/bistro#o-bistro` fora de `/bistro` (`hrefDaArea` em `src/menu-do-site.ts`).
+- **Compartilhamento e sitemap:** capa em JPEG em `/capa/pagina/<caminho>`
+  (`src/capa-em-jpeg.ts`, o mesmo do `/capa/<arquivo>`); páginas no ar entram no
+  `sitemap.xml`.
+- **SDK 0.9.0** em `src/engine/sdk-0.9.0` (galeria, `fetchBlogPage`,
+  `fetchBlogPages`). Testes: `testar-blog.mjs` cobre páginas (com o Engine de
+  mentira em `scripts/engine-de-mentira.mjs`); ele e `testar-catalogo.mjs`
+  repetem o `next build` uma vez quando o Next para pedindo o upgrade de
+  segurança. Falhas que já existiam antes desta entrega, não destas páginas:
+  `testar-rotas` (2: `/produto/parmigiano-reggiano-24-meses` virou produto
+  real) e `testar-catalogo` (8: esperam Produtos e Pedidos desligados, ligados
+  desde a demonstração de 12/11).
+
 ## `/menu`: preço próprio no menu de preço fixo — 28/11/2026
 
 No cardápio de preço fixo, item com preço próprio (entrada, sobremesa, prato
@@ -149,7 +187,8 @@ com centavos saem com duas casas (`R$ 119,90`). Tudo em `public/menu/js/app.js`.
 | `/Menu`, `/MENU` (sem barra, qualquer caixa) | 308 → `/menu/` |
 | `/Menu/`, `/MENU/` (com barra, outra caixa) | 200 com o app de `public/menu` e os arquivos dele (`/MENU/css/…` por rewrite), sem redirect: um redirect para `/menu/` daria laço na Vercel |
 | qualquer página com barra final (exceto `/menu/`) | 308 → sem a barra (nenhuma página com dois endereços). Caminho que começa com `//` ou `/\` não casa: seria redirect para fora do site |
-| endereço inexistente | 404 de verdade (`app/not-found.tsx`); antes caía na home |
+| `/<caminho>`, `/bistro/<caminho>` (página própria do Engine, D-157) | 200 com a página publicada (`app/(casa)/[...caminho]`, `app/bistro/[...caminho]`); fora do índice de páginas, 404 |
+| endereço inexistente | 404 de verdade (`app/not-found.tsx`); antes caía na home. Desde 29/11/2026 passa pelas rotas de página própria, e o 404 sai desenhado no navegador (corpo do HTML vazio, como em `/blog/<slug>` e `/produto/<slug>`), com status 404 |
 
 O redirect automático de barra do Next está desligado
 (`skipTrailingSlashRedirect`) e o site faz os seus em `redirects()`, que na
@@ -247,7 +286,8 @@ ordem abaixo é igual ao arquivo original.
 11. `componentes.css` — peças comuns das telas novas (botões, migalhas, foto, preço, quantidade, cartões, vazio, painel)
 12. `produtos.css` — `/produtos`, categoria, produto, destaque e bloco vermelho da home
 13. `blog.css` — `/blog`, categoria, matéria, `/eventos` e evento
-14. `pedido.css` — sacola (painel e página), recibo e privacidade
+14. `pagina.css` — páginas próprias (D-157), importado entre `blog.css` e `pedido.css`
+15. `pedido.css` — sacola (painel e página), recibo e privacidade
 
 Na trilha de design (12/11/2026) `moldura-cabecalho.css` e
 `moldura-rodape.css` foram reescritos (header e rodapé do e-commerce), e

@@ -41,6 +41,21 @@ export async function fetchBlogCategories(input) {
 export async function fetchBlogIndex(input) {
     return (await blogGet(input, "/index")).items;
 }
+/** A página no ar pelo caminho (`/bistro/eventos`), ou `null` quando ela não está no ar (ou o Blog está desligado). */
+export async function fetchBlogPage(input) {
+    try {
+        return await blogGet(input, "/page", { path: input.path });
+    }
+    catch (error) {
+        if (error instanceof RestaurantsPublicError && error.status === 404)
+            return null;
+        throw error;
+    }
+}
+/** As páginas no ar (sitemap e 404 barato): caminho, título e a última alteração publicada. */
+export async function fetchBlogPages(input) {
+    return (await blogGet(input, "/pages")).items;
+}
 /** Miniatura do YouTube (480×360, existe para todo vídeo). */
 export const youtubeThumbnail = (videoId) => `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
 /** Reprodução sem cookies de rastreio. */

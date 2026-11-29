@@ -313,6 +313,13 @@ try {
   const nf = await pedir('/nao-existe');
   conferir('/nao-existe → 404', nf.status === 404, `veio ${nf.status}`);
   conferir('/nao-existe mostra a página do site', nf.corpo.includes('Página não encontrada'));
+  /*
+   * Desde as páginas próprias (Engine D-157), todo endereço que não é página fixa passa pela rota
+   * app/(casa)/[...caminho], e o 404 dela sai como o de /blog/<slug> e /produto/<slug>: status 404,
+   * noindex e a página do site (com a moldura) no conteúdo que o navegador desenha, não no HTML do
+   * servidor. Por isso as conferências de header abaixo não passam mais por /nao-existe.
+   */
+  conferir('/nao-existe traz a página 404 do site com a moldura (no conteúdo da página)', nf.corpo.includes('pagina-404') && nf.corpo.includes('pular-para-o-conteudo') && nf.corpo.includes('noindex'));
 
   console.log('\nCabeçalhos (build de produção)');
   for (const caminho of ['/', '/rustichella', '/menu/']) {
@@ -389,7 +396,7 @@ try {
    * da landing de evento. Nas páginas com abertura, o header nasce curto, por
    * cima dela. "Visite-nos ↗" (o mapa) no lugar do CEP; a tarja preta desligada.
    */
-  const casaEsperada = { '/': '/', '/a-loja': '/', '/bistro': '/bistro', '/rustichella': '/eventos', '/nao-existe': '/' };
+  const casaEsperada = { '/': '/', '/a-loja': '/', '/bistro': '/bistro', '/rustichella': '/eventos' };
   const daArea = {
     '/bistro': ['#o-bistro', '/menu/', '/menu/#/reserva', '#como-chegar'],
     '/rustichella': ['#o-jantar', '#os-convidados', '#o-menu', '#reserva'],
@@ -398,7 +405,7 @@ try {
   /* O Blog só entra no menu com ele ligado no Engine (src/moldura/Moldura.tsx); desligado, /blog é 404 (testar-blog). */
   const comBlog = (await pedir('/blog')).status === 200;
   const casaDoSite = comBlog ? '/,/bistro,/eventos,/blog' : '/,/bistro,/eventos';
-  for (const caminho of ['/', '/a-loja', '/bistro', '/rustichella', '/nao-existe']) {
+  for (const caminho of ['/', '/a-loja', '/bistro', '/rustichella']) {
     const r = await pedir(caminho);
     const links = [...r.corpo.matchAll(/href="(\/[^"#?]*)/g)].map((m) => m[1]);
     const header = (r.corpo.match(/<header\b[\s\S]*?<\/header>/) || [''])[0];
@@ -466,7 +473,7 @@ try {
   const diretorio = ((await pedir('/produtos')).corpo.match(/<section class="diretorio[\s\S]*?<\/section>/) || [''])[0];
   const doEngine = [...new Set(hrefsDe(diretorio))];
   /* O Bistrô e a Rustichella trocam os departamentos pela navegação delas (conferido acima). */
-  for (const caminho of ['/', '/a-loja', '/produtos', '/nao-existe']) {
+  for (const caminho of ['/', '/a-loja', '/produtos']) {
     const header = ((await pedir(caminho)).corpo.match(/<header\b[\s\S]*?<\/header>/) || [''])[0];
     const naLinha = [...header.matchAll(/<a\b[^>]*>/g)].map((m) => m[0]).filter((a) => /class="cabecalho__categoria\b/.test(a)).flatMap(hrefsDe);
     conferir(

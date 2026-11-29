@@ -23,6 +23,7 @@ import '../src/styles/rustichella.css';
 import '../src/styles/componentes.css';
 import '../src/styles/produtos.css';
 import '../src/styles/blog.css';
+import '../src/styles/pagina.css';
 import '../src/styles/pedido.css';
 
 /* O layout raiz não chama o Engine (SPEC-SITE §1.6). */

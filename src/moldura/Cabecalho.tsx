@@ -10,6 +10,7 @@ import {
   casaDaArea,
   casaDoSite,
   faixa,
+  hrefDaArea,
   itensAcesos,
   lojaFisica,
   modulos,
@@ -383,7 +384,7 @@ export function Cabecalho({ categorias, comBlog }: { categorias: DepartamentoDoM
           <div className="wrap cabecalho__nav-linha">
             {daArea ? (
               daArea.itens.map((item, i) => (
-                <a key={item.href} href={item.href} className="cabecalho__da-area" style={ordem(i)}>
+                <a key={item.href} href={hrefDaArea(item.href, daArea.raiz, pathname)} className="cabecalho__da-area" style={ordem(i)}>
                   {item.rotulo}
                 </a>
               ))
@@ -436,7 +437,7 @@ export function Cabecalho({ categorias, comBlog }: { categorias: DepartamentoDoM
               <>
                 <p className="cabecalho__gaveta-titulo">{daArea.titulo}</p>
                 {daArea.itens.map((item) => (
-                  <a key={item.href} href={item.href} onClick={() => setAberto(false)}>
+                  <a key={item.href} href={hrefDaArea(item.href, daArea.raiz, pathname)} onClick={() => setAberto(false)}>
                     {item.rotulo}
                   </a>
                 ))}

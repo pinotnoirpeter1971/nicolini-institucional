@@ -5,7 +5,7 @@
  * daqui aparece no build. Nada disto é conteúdo real: produtos e preços
  * são exemplos para desenhar as telas e os estados.
  *
- * Cada objeto segue À RISCA os tipos do SDK público (src/engine/sdk-0.8.0), para
+ * Cada objeto segue À RISCA os tipos do SDK público (src/engine/sdk-0.9.0), para
  * a Etapa 3 só trocar a fonte. As fotos são as que o site já publica em
  * public/media (nenhuma foto nova vai ao ar por causa do laboratório).
  */
@@ -14,7 +14,7 @@ import type {
   PublicOrderConfigData,
   PublicProductCategoryData,
   PublicProductData,
-} from '../sdk-0.8.0/index.js';
+} from '../sdk-0.9.0/index.js';
 
 /** Marca que o teste procura no build de produção: não pode aparecer lá. */
 export const MARCA_DO_LABORATORIO = 'dados-simulados-do-laboratorio-nicolini';

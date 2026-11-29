@@ -1,0 +1,165 @@
+/* Página própria do site (Engine D-157; ex.: /bistro/eventos): a abertura, o corpo com os blocos do Blog e o
+ * botão do WhatsApp (no fim; na abertura no computador; numa barra no celular). A ordem de importação está em
+ * app/layout.tsx. */
+
+/* Abertura sem foto (ou com vídeo, que vem logo abaixo): o título no centro, como a matéria. */
+.pagina__abertura {
+  padding: clamp(36px, 5vw, 64px) 0 clamp(28px, 4vw, 48px);
+}
+
+.pagina__texto {
+  display: grid;
+  justify-items: center;
+  max-width: 980px;
+  text-align: center;
+}
+
+.pagina__texto h1 {
+  max-width: 20ch;
+  font-size: clamp(2.6rem, 5.6vw, 5.2rem);
+}
+
+.pagina__linha-fina {
+  max-width: 46ch;
+  margin-top: 24px;
+  color: var(--muted);
+  font-size: clamp(1.05rem, 1.4vw, 1.2rem);
+  line-height: 1.65;
+}
+
+/* Abertura com foto: a foto larga e o título por cima, embaixo à esquerda, como as aberturas do site. Altura em
+ * degraus por largura, sem `vh` (o mesmo motivo do hero do Bistrô, bistro.css). */
+.pagina__abertura--foto {
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-height: 640px;
+  padding: 0;
+  overflow: hidden;
+  color: var(--white);
+  background: var(--ink);
+}
+
+.pagina__foto {
+  position: absolute;
+  inset: 0;
+}
+
+.pagina__foto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pagina__foto::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(22, 21, 20, 0.08) 30%, rgba(22, 21, 20, 0.74) 100%);
+  content: '';
+}
+
+.pagina__abertura--foto .pagina__texto {
+  position: relative;
+  justify-items: start;
+  max-width: none;
+  padding-bottom: clamp(40px, 6vw, 76px);
+  text-align: left;
+}
+
+.pagina__abertura--foto h1 {
+  max-width: 16ch;
+  color: var(--white);
+}
+
+.pagina__abertura--foto .pagina__linha-fina {
+  color: rgba(255, 255, 255, 0.86);
+}
+
+/* O botão do WhatsApp, nas três posições. */
+.pagina__whatsapp {
+  justify-content: center;
+  gap: 12px;
+}
+
+.pagina__whatsapp svg {
+  width: 18px;
+  height: 18px;
+}
+
+.pagina__whatsapp--abertura {
+  margin-top: 32px;
+}
+
+/* O corpo segue a coluna da matéria (blog.css); a página não tem data nem compartilhar. */
+.pagina__corpo {
+  padding-top: clamp(40px, 5vw, 72px);
+}
+
+.pagina__fim {
+  display: flex;
+  justify-content: center;
+  padding: 0 20px clamp(72px, 9vw, 120px);
+}
+
+.pagina__whatsapp--fim {
+  min-height: 56px;
+  padding: 0 28px;
+  font-size: 0.95rem;
+}
+
+/* A bolha do WhatsApp da moldura sai: o botão desta página já está nela. */
+body:has(.pagina-propria--whatsapp) .whatsapp-fab {
+  display: none;
+}
+
+/* A barra existe só no celular. */
+.barra-do-whatsapp {
+  display: none;
+}
+
+@media (max-width: 1000px) {
+  .pagina__abertura--foto {
+    min-height: 560px;
+  }
+}
+
+@media (max-width: 760px) {
+  .pagina__abertura--foto {
+    min-height: 480px;
+  }
+
+  /* No celular, a abertura fica sem botão: a barra assume logo depois dela. */
+  .pagina__whatsapp--abertura {
+    display: none;
+  }
+
+  .barra-do-whatsapp {
+    position: fixed;
+    z-index: 44;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: block;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: color-mix(in srgb, var(--paper) 94%, transparent);
+    backdrop-filter: blur(10px);
+    transform: translateY(110%);
+    transition: transform 260ms var(--ease);
+  }
+
+  .barra-do-whatsapp.is-visivel {
+    transform: none;
+  }
+
+  .barra-do-whatsapp .botao {
+    width: 100%;
+    min-height: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .barra-do-whatsapp {
+    transition: none;
+  }
+}

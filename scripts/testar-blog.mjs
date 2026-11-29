@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
- * Teste do Blog e dos Eventos contra o Engine (SPEC-SITE §11, "Páginas ligadas
- * ao Engine"). Node puro; usa um Engine de mentira (scripts/engine-de-mentira.mjs)
+ * Teste do Blog, dos Eventos e das páginas próprias (Engine D-157) contra o
+ * Engine (SPEC-SITE §11, "Páginas ligadas ao Engine"). Node puro; usa um Engine de mentira (scripts/engine-de-mentira.mjs)
  * e dois builds de produção numa pasta própria (.next-teste-blog):
  *
  *   1. Build SEM Engine no ar (o build não depende dele), servido com o Blog
@@ -64,7 +64,7 @@ function pedirEm(porta, caminho) {
   });
 }
 
-function executar(args, env) {
+function executarUmaVez(args, env) {
   return new Promise((ok) => {
     const p = spawn(nextBin, args, { cwd: raiz, env: { ...process.env, NEXT_DIST_DIR: DIST, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
     let saida = '';
@@ -72,6 +72,14 @@ function executar(args, env) {
     p.stderr.on('data', (d) => (saida += d));
     p.on('close', (codigo) => ok({ codigo, saida }));
   });
+}
+
+/* Rodando sob um agente de código, o Next 16 para um build em dois com um lembrete de atualização e pede
+ * para repetir o mesmo comando (o build seguinte passa). Só nesse caso o teste repete, uma vez. */
+async function executar(args, env) {
+  const r = await executarUmaVez(args, env);
+  if (r.codigo !== 0 && r.saida.includes('Retry the same command to continue')) return executarUmaVez(args, env);
+  return r;
 }
 
 async function subir(env) {
@@ -117,7 +125,7 @@ async function fase1() {
   const build = await executar(['build'], env);
   conferir('o build passa com o Engine fora do ar', build.codigo === 0, build.saida.split('\n').slice(-15).join('\n'));
   if (build.codigo !== 0) return;
-  for (const [rota, simbolo] of [['/blog/[slug]', /[○●]/], ['/eventos/[slug]', /[○●]/], ['/blog/categoria/[slug]', /[○●]/], ['/blog', /[○●]/], ['/eventos', /[○●]/], ['/', /[○●]/]]) {
+  for (const [rota, simbolo] of [['/blog/[slug]', /[○●]/], ['/eventos/[slug]', /[○●]/], ['/blog/categoria/[slug]', /[○●]/], ['/blog', /[○●]/], ['/eventos', /[○●]/], ['/', /[○●]/], ['/[...caminho]', /[○●]/], ['/bistro/[...caminho]', /[○●]/]]) {
     const linha = build.saida.split('\n').find((l) => l.includes(` ${rota} `) || l.trimEnd().endsWith(` ${rota}`));
     conferir(`saída do build: ${rota} é guardada (não dinâmica)`, Boolean(linha) && simbolo.test(linha), linha ?? 'rota ausente');
   }
@@ -143,6 +151,15 @@ async function fase1() {
     }
     await site.pedir('/eventos/nao-existe');
     conferir('Blog desligado: endereço inventado não gera chamada nova ao Engine', engine.chamadas.length === antes, `${engine.chamadas.length - antes} chamadas`);
+    /* Páginas próprias: com o Blog desligado, nenhuma; o índice (404, guardado) responde por todo endereço. */
+    const p1 = await site.pedir('/bistro/eventos');
+    conferir('Blog desligado: /bistro/eventos → 404 com a página do site', p1.status === 404 && p1.corpo.includes('Página não encontrada'), p1.status);
+    const antesDasPaginas = engine.chamadas.length;
+    for (const c of ['/bistro/outra', '/eventos-e-buffet', '/qualquer/coisa']) {
+      const r = await site.pedir(c);
+      if (r.status !== 404) conferir(`${c} → 404`, false, r.status);
+    }
+    conferir('Blog desligado: endereço que não é página não gera chamada nova ao Engine', engine.chamadas.length === antesDasPaginas, `${engine.chamadas.length - antesDasPaginas} chamadas`);
 
     /* Liga o Blog no Engine. Nenhum build novo: as páginas guardadas se regeneram sozinhas (60 s + 60 s do índice). */
     engine.estado.modo = 'on';
@@ -241,6 +258,40 @@ async function fase2(env, rotulo, esperado) {
     const home = await site.pedir('/');
     conferir('home: bloco do Blog com as matérias mais recentes', /id="blog"/.test(home.corpo) && home.corpo.includes(esperado.tituloDaMateria), home.status);
 
+    if (esperado.galeriaNaMateria) {
+      const g = await site.pedir(`/blog/${esperado.materia}`);
+      conferir('galeria numa matéria: a grade com as fotos e a legenda', /class="materia__figura materia__galeria materia__galeria--2"/.test(g.corpo) && g.corpo.includes('O passo a passo em fotos.'), g.status);
+    }
+
+    if (esperado.paginas) {
+      /* Páginas próprias (Engine D-157): pela rota que pega todo endereço que não é página fixa. */
+      const { bistro, emporio } = esperado.paginas;
+      const b = await site.pedir(bistro.caminho);
+      const headerB = (b.corpo.match(/<header\b[\s\S]*?<\/header>/) || [''])[0];
+      conferir(`${bistro.caminho} → 200 com o título, o resumo e o corpo do Engine`, b.status === 200 && b.corpo.includes(`<h1>${bistro.titulo}</h1>`) && b.corpo.includes('O salão inteiro para a sua noite.') && b.corpo.includes('com a cozinha do Bistrô'), b.status);
+      conferir(`${bistro.caminho}: moldura do Bistrô (tema e Bistrô sublinhado no header)`, b.corpo.includes('class="tema tema--bistro"') && /class="cabecalho__casa[^"]*"[^>]*aria-current="page"[^>]*href="\/bistro"|href="\/bistro"[^>]*class="cabecalho__casa[^"]*"[^>]*aria-current="page"/.test(headerB), headerB.slice(0, 200));
+      conferir(`${bistro.caminho}: as âncoras do Bistrô no header levam à página do Bistrô`, headerB.includes('href="/bistro#o-bistro"') && headerB.includes('href="/bistro#como-chegar"') && !headerB.includes('href="#o-bistro"'));
+      conferir(`${bistro.caminho}: a galeria com as três fotos`, /materia__galeria--3/.test(b.corpo) && (b.corpo.match(/materia__galeria--3[\s\S]*?<\/figure>/)?.[0].match(/<li>/g) || []).length === 3);
+      const wa = (b.corpo.match(/href="(https:\/\/wa\.me\/[^"]+)"/) || [])[1]?.replace(/&amp;/g, '&');
+      conferir(`${bistro.caminho}: o WhatsApp leva ao número e à mensagem da página`, wa === bistro.whatsapp, wa);
+      conferir(`${bistro.caminho}: botão do WhatsApp no fim, na abertura (computador) e a barra do celular`, /pagina__whatsapp--fim/.test(b.corpo) && /pagina__whatsapp--abertura/.test(b.corpo) && /class="barra-do-whatsapp"/.test(b.corpo) && b.corpo.includes('Quero fazer meu evento'));
+      conferir(`${bistro.caminho}: marcada para a bolha do WhatsApp da moldura sair (nunca flutuante)`, b.corpo.includes('pagina-propria pagina-propria--whatsapp'));
+      conferir(`${bistro.caminho}: canônico e og:image da abertura em JPEG`, new RegExp(`rel="canonical" href="[^"]*${bistro.caminho}"`).test(b.corpo) && /\/capa\/pagina\/bistro\/eventos\.jpg\?v=\w+/.test(meta(b.corpo, /<meta property="og:image" content="([^"]+)"/) || ''), meta(b.corpo, /<meta property="og:image" content="([^"]+)"/));
+      const e = await site.pedir(emporio.caminho);
+      conferir(`${emporio.caminho} → 200 com a moldura do empório, sem botão nem barra (página sem WhatsApp)`, e.status === 200 && e.corpo.includes(`<h1>${emporio.titulo}</h1>`) && !e.corpo.includes('tema--bistro') && !/barra-do-whatsapp/.test(e.corpo) && !e.corpo.includes('pagina-propria--whatsapp'), e.status);
+      const mapaP = locs((await site.pedir('/sitemap.xml')).corpo);
+      conferir('sitemap.xml traz as páginas próprias', mapaP.includes(bistro.caminho) && mapaP.includes(emporio.caminho), mapaP.join(' '));
+      if (esperado.engine) {
+        const eng = esperado.engine;
+        const antesP = eng.chamadas.length;
+        for (const c of ['/nao-existe-pagina', '/bistro/nao-existe', '/eventos-e-buffet/x']) {
+          const r = await site.pedir(c);
+          if (r.status !== 404) conferir(`${c} → 404`, false, r.status);
+        }
+        conferir('endereço que não é página → 404 sem chamada nova ao Engine (o índice das páginas responde)', eng.chamadas.length === antesP, `${eng.chamadas.length - antesP} chamadas`);
+      }
+    }
+
     if (esperado.engine) {
       /* Custo (SPEC-SITE §11): a mesma matéria várias vezes em um minuto = uma chamada; endereço inventado = nenhuma. */
       const e = esperado.engine;
@@ -280,6 +331,11 @@ try {
         cruzado: { evento: 'degustacao-de-azeites' },
         videoNaCapa: 'visita-a-um-produtor-em-video',
         tituloComScript: 'titulo-com-script',
+        galeriaNaMateria: true,
+        paginas: {
+          bistro: { caminho: '/bistro/eventos', titulo: 'Eventos no Bistrô', whatsapp: `https://wa.me/5554999592314?text=${encodeURIComponent('Olá! Vi a página “Eventos no Bistrô” no site e gostaria de conversar.')}` },
+          emporio: { caminho: '/eventos-e-buffet', titulo: 'Eventos e buffet' },
+        },
         engine,
       });
     } finally {

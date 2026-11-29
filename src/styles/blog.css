@@ -245,6 +245,66 @@
   border-top: 1px solid var(--line);
 }
 
+/* Galeria (Engine D-157): fotos quadradas em grade; uma foto fica larga, duas lado a lado. */
+.materia__galeria ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.materia__galeria--1 ul {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.materia__galeria--2 ul {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.materia__galeria li img {
+  aspect-ratio: 1;
+  max-height: none;
+}
+
+.materia__galeria--1 li img {
+  aspect-ratio: 3 / 2;
+}
+
+/* A grade não deixa buraco: quando a conta não fecha a última linha (4, 7, 10… fotos em três colunas), a primeira
+ * foto abre larga, em cima. */
+.materia__galeria--3 li:first-child:nth-last-child(3n + 1) {
+  grid-column: 1 / -1;
+}
+
+.materia__galeria--3 li:first-child:nth-last-child(3n + 1) img {
+  aspect-ratio: 3 / 2;
+}
+
+@media (max-width: 760px) {
+  .materia__galeria--3 ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* No celular são duas colunas: a primeira abre larga quando o total é ímpar. */
+  .materia__galeria--3 li:first-child:nth-last-child(3n + 1) {
+    grid-column: auto;
+  }
+
+  .materia__galeria--3 li:first-child:nth-last-child(3n + 1) img {
+    aspect-ratio: 1;
+  }
+
+  .materia__galeria--3 li:first-child:nth-last-child(2n + 1) {
+    grid-column: 1 / -1;
+  }
+
+  .materia__galeria--3 li:first-child:nth-last-child(2n + 1) img {
+    aspect-ratio: 3 / 2;
+  }
+}
+
 /* Fotos e vídeos do corpo passam um pouco da coluna de texto no largo. */
 @media (min-width: 1000px) {
   .materia__figura {

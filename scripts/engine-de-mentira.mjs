@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /*
  * Engine de mentira, SÓ PARA TESTE: responde a leitura pública do Blog
- * (SPEC-BLOG §4) com dados de exemplo, no formato do SDK. Serve a
+ * (SPEC-BLOG §4) e das páginas próprias (Engine D-157) com dados de exemplo,
+ * no formato do SDK. Serve a
  * scripts/testar-blog.mjs e as capturas de tela da trilha do Blog. Nada daqui
  * vai ao ar: o site de produção lê o Engine de verdade.
  *
@@ -44,6 +45,7 @@ export function criarEngineDeMentira({ fotos = 'http://127.0.0.1:5184', modo = '
         { id: 'b3', type: 'photo', photo: cestas, caption: 'Tudo o que entra na panela.' },
         { id: 'b4', type: 'quote', text: 'A manteiga só precisa dourar, nunca queimar.', source: 'Cozinha da casa' },
         paragrafo('b5', { text: 'Escorra a massa e termine na frigideira.' }),
+        { id: 'b6', type: 'gallery', photos: [massas, cestas], caption: 'O passo a passo em fotos.' },
       ],
       publishedAt: `${em(-1)}T12:00:00.000Z`, updatedAt: `${em(-1)}T12:00:00.000Z`,
     }),
@@ -87,6 +89,27 @@ export function criarEngineDeMentira({ fotos = 'http://127.0.0.1:5184', modo = '
       }),
     ),
   ];
+  /* Páginas próprias (D-157): fora das listas e do índice do Blog; índice e leitura pelo caminho próprios. */
+  const whatsapp = (texto, rotulo) => ({ url: `https://wa.me/5554999592314?text=${encodeURIComponent(texto)}`, message: texto, label: rotulo });
+  const paginas = [
+    {
+      id: 'p1', kind: 'page', path: '/bistro/eventos', title: 'Eventos no Bistrô', excerpt: 'O salão inteiro para a sua noite.',
+      cover: { type: 'photo', photo: massas },
+      blocks: [
+        paragrafo('pb1', { text: 'Jantares, aniversários e encontros da empresa, com a cozinha do Bistrô.' }),
+        { id: 'pb2', type: 'gallery', photos: [massas, cestas, massas], caption: 'Noites no salão.' },
+        paragrafo('pb3', { text: 'Conte a data e quantas pessoas vêm.' }),
+      ],
+      whatsapp: whatsapp('Olá! Vi a página “Eventos no Bistrô” no site e gostaria de conversar.', 'Quero fazer meu evento'),
+      publishedAt: `${em(-2)}T12:00:00.000Z`, updatedAt: `${em(-2)}T12:00:00.000Z`,
+    },
+    {
+      id: 'p2', kind: 'page', path: '/eventos-e-buffet', title: 'Eventos e buffet', excerpt: '', cover: null,
+      blocks: [paragrafo('pc1', { text: 'Casamentos, formaturas e eventos da empresa.' })],
+      whatsapp: null,
+      publishedAt: `${em(-2)}T12:00:00.000Z`, updatedAt: `${em(-2)}T12:00:00.000Z`,
+    },
+  ];
   const cartao = (p) => {
     const { blocks, publishedAt, updatedAt, ...c } = p;
     return c;
@@ -112,6 +135,11 @@ export function criarEngineDeMentira({ fotos = 'http://127.0.0.1:5184', modo = '
     if (estado.modo === 'off') return enviar(404, { error: { code: 'NOT_FOUND', message: 'Não encontrado.' } });
     const rota = m[1];
     if (rota === '/index') return enviar(200, { data: { items: posts.map((p) => ({ kind: p.kind, slug: p.slug, updatedAt: p.updatedAt })) } });
+    if (rota === '/pages') return enviar(200, { data: { items: paginas.map((p) => ({ path: p.path, title: p.title, updatedAt: p.updatedAt })) } });
+    if (rota === '/page') {
+      const pagina = paginas.find((p) => p.path === url.searchParams.get('path'));
+      return pagina ? enviar(200, { data: pagina }) : enviar(404, { error: { code: 'NOT_FOUND', message: 'Não encontrado.' } });
+    }
     if (rota === '/categories') {
       const n = posts.filter((p) => p.kind === 'article' && p.category?.slug === receita.slug).length;
       return enviar(200, { data: { items: [{ ...receita, count: n }] } });
@@ -133,7 +161,7 @@ export function criarEngineDeMentira({ fotos = 'http://127.0.0.1:5184', modo = '
     if (achado) return enviar(200, { data: achado });
     return enviar(404, { error: { code: 'NOT_FOUND', message: 'Não encontrado.' } });
   });
-  return { servidor, chamadas, estado, posts };
+  return { servidor, chamadas, estado, posts, paginas };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

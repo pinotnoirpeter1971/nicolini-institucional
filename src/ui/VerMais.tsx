@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { BlogCardData, BlogPostKind, PublicProductCardData } from '../engine/sdk-0.8.0/index.js';
+import type { BlogCardData, BlogPostKind, PublicProductCardData } from '../engine/sdk-0.9.0/index.js';
 import { maisMaterias, maisProdutos } from '../engine/navegador';
 import { CartaoDeProduto } from './CartaoDeProduto';
 import { CartaoDeEvento, CartaoDeMateria } from './CartaoDeMateria';

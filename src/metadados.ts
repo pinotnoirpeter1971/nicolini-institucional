@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import type { PublicMediaData } from './engine/sdk-0.8.0/index.js';
+import type { PublicMediaData } from './engine/sdk-0.9.0/index.js';
 
 /*
  * Metadados das páginas fixas. Antes moravam em index.html e rustichella.html.
@@ -82,7 +82,8 @@ export function metadadosDaPagina({
 
 /*
  * Imagem de compartilhamento da matéria/evento: a capa servida como JPEG por
- * /capa/<slug>.jpg (app/capa/[arquivo]/route.ts), porque o WhatsApp não mostra
+ * /capa/<slug>.jpg (app/capa/[arquivo]/route.ts; a da página própria, por
+ * /capa/pagina/<caminho>.jpg), porque o WhatsApp não mostra
  * miniatura de WebP, que é o que o Engine entrega. Sai recortada em 1,91:1 no
  * ponto de foco da capa, como a prévia do WhatsApp no editor do Engine. ?v
  * muda quando a foto ou o foco mudam: endereço novo, miniatura nova.
@@ -118,11 +119,16 @@ export function recorteDaCapa(width: number, height: number, foco: Foco) {
   };
 }
 
-export function imagemDaCapa(slug: string, capa: Capa) {
+function imagemEmJpeg(endereco: string, capa: Capa) {
   const foto = fotoDaCapa(capa);
   if (!foto || !foto.width || !foto.height) return null;
   let h = 5381;
   for (const c of `${foto.fonte}|${foto.foco.x}|${foto.foco.y}`) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0;
   const { saida } = recorteDaCapa(foto.width, foto.height, foto.foco);
-  return { url: `/capa/${slug}.jpg?v=${h.toString(36)}`, ...saida };
+  return { url: `${endereco}?v=${h.toString(36)}`, ...saida };
 }
+
+export const imagemDaCapa = (slug: string, capa: Capa) => imagemEmJpeg(`/capa/${slug}.jpg`, capa);
+
+/* A da página própria (Engine D-157): /capa/pagina/bistro/eventos.jpg para /bistro/eventos. */
+export const imagemDaCapaDaPagina = (caminho: string, capa: Capa) => imagemEmJpeg(`/capa/pagina${caminho}.jpg`, capa);
