@@ -1,5 +1,27 @@
 # Contexto — Site da Nicolini (institucional)
 
+## Audiência do site (Engine D-158) — 30/11/2026
+
+O Engine mede o site sem cookie: páginas, origens, aparelho, tempo, rolagem,
+tempo por seção e cliques. Aparece no painel em **Sites → Audiência**.
+
+- **Script:** `app/layout.tsx` carrega `https://gestao.capilanocreative.com/pulso.js`
+  (`data-casa` = `casaNoEngine`); no `next dev`, só com `NEXT_PUBLIC_ENGINE_URL`
+  (um Engine de staging). O `/menu/` carrega o mesmo script no HTML dele, com
+  `data-rotas="hash"`: cada tela `#/…` conta como página, e código de reserva vira `:id`.
+- **Seções:** `data-secao` na home (abertura, departamentos, seleção da semana,
+  tábua de frios, a loja, blog), no Bistrô e na abertura. Para medir uma seção
+  nova, basta a marcação no HTML; `data-evento="nome"` dá nome fixo a um clique.
+- **Fora da medição:** a lista de pedidos do aparelho e o link da equipe no recibo
+  (`data-pulso-ignore`: o texto do link é o número do pedido).
+- **Política de privacidade:** seção "Como contamos as visitas".
+- **No ar:** `445bda2` na `main` (deploy READY); o script carrega e manda em
+  produção. Até a Audiência da Nicolini ser ligada no Hub, o Engine responde 404
+  e não grava nada.
+- **Testes:** `npm test` passa 196 de 198 checagens; as 2 que falham conferem que
+  `/produto/parmigiano-reggiano-24-meses` é simulado, mas o produto agora existe no
+  catálogo real do Engine (o teste ficou velho, não é desta mudança).
+
 ## Páginas próprias (Engine D-157) — 29/11/2026
 
 Páginas de texto e fotos escritas no painel do Engine, em **Sites → Páginas**
