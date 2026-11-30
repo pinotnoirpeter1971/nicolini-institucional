@@ -14,6 +14,8 @@
   staging e não do Next: `testar-catalogo` 21/29 (as 8 esperam Produtos e Pedidos desligados, ligados desde a
   demonstração de 12/11) e `testar-blog` 1 (na parte opcional contra o staging, a home não mostra a matéria que o
   teste escolhe, a primeira do índice de `bistro-teste`; a parte com o Engine de mentira passa toda).
+- **No ar:** `19474fc` na `main` (deploy READY): `/`, `/bistro`, `/menu/`, `/a-loja`, `/rustichella` e
+  `/sitemap.xml` 200.
 
 ## Audiência do site (Engine D-158) — 30/11/2026
 
