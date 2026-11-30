@@ -1,5 +1,20 @@
 # Contexto — Site da Nicolini (institucional)
 
+## Next.js 16.4.5 — 30/11/2026
+
+- **O que mudou:** `next` 16.4.3 → 16.4.5 (`package.json` e `package-lock.json`; só `next` e `@next/*`). Nenhum
+  código. Acaba o aviso de segurança que parava o primeiro `next build` por agente. A 16.4.5 é a menor versão sem os
+  sete advisories moderados do npm para a 16.4.3; a lista e o porquê estão no `docs/STATUS.md` do Restaurants Engine,
+  seção "Next.js 16.4.5". O Engine subiu junto (`cd9a281`).
+- **Teste velho corrigido:** `testar-rotas` usava `/produto/parmigiano-reggiano-24-meses` como produto que só existe no
+  simulado, mas ele virou produto real. Agora usa um endereço que o Engine nunca aceita (`nunca--existe-no-catalogo`:
+  o slug de produto não admite dois hífens seguidos).
+- **Testes (16.4.5, com o Engine de staging na 3280):** `testar-sacola`, `next build`, `testar-rotas` 198/198 e
+  `testar-pedidos` 4/4 PASS. Falham, iguais na 16.4.3 (rodados lado a lado sobre `e511513`), por causa do estado do
+  staging e não do Next: `testar-catalogo` 21/29 (as 8 esperam Produtos e Pedidos desligados, ligados desde a
+  demonstração de 12/11) e `testar-blog` 1 (na parte opcional contra o staging, a home não mostra a matéria que o
+  teste escolhe, a primeira do índice de `bistro-teste`; a parte com o Engine de mentira passa toda).
+
 ## Audiência do site (Engine D-158) — 30/11/2026
 
 O Engine mede o site sem cookie: páginas, origens, aparelho, tempo, rolagem,
@@ -185,12 +200,7 @@ com centavos saem com duas casas (`R$ 119,90`). Tudo em `public/menu/js/app.js`.
     'empurra' desce 5 s depois do header completo; 'flutuante' é uma pílula embaixo, com ✕).
   - O Blog entrou no menu (header e rodapé) e só aparece com ele ligado no Engine (`Moldura.tsx`, a mesma leitura
     guardada do índice do Blog): desligado, nenhuma página aponta para `/blog`.
-- **Aviso de segurança do Next 16.4.3 (17/11/2026), upgrade adiado a pedido de Pedro até a revisão de segurança:**
-  o site **não está exposto** (os dois advisories do npm, GHSA-mfr8-8qww-v76h e GHSA-vc7v-qv4w-wrv8, exigem
-  `'use cache'`, que o site não usa; ele usa só `unstable_cache`, em `src/engine/fonte.ts`). Não adote `'use cache'`
-  antes de subir para a 16.4.6. O primeiro `next build` por agente para com `SecurityFatalError` e o seguinte passa
-  (é o `agentUpgrade` do próprio Next). Levantamento completo, versões e o que testar no upgrade: `docs/STATUS.md` do
-  Restaurants Engine, seção "Next.js 16.4.3".
+- **Next.js 16.4.5 desde 30/11/2026** (seção no topo): o aviso de segurança da 16.4.3 acabou.
 - Como rodar, onde fica cada coisa e as variáveis públicas: [`README.md`](README.md).
 
 ### Rotas e o que não pode quebrar (`next.config.ts`)

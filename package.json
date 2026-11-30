@@ -15,7 +15,7 @@
     "test": "node scripts/testar-sacola.mjs && next build && node scripts/testar-rotas.mjs && node scripts/testar-catalogo.mjs && node scripts/testar-blog.mjs && node scripts/testar-pedidos.mjs"
   },
   "dependencies": {
-    "next": "16.4.3",
+    "next": "16.4.5",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "sharp": "^0.35.5"

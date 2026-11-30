@@ -17,6 +17,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
+/* Endereço de produto que nunca existe no Engine (o Slug de produto não aceita "--"). */
+const PRODUTO_QUE_NAO_EXISTE = 'nunca--existe-no-catalogo';
 if (!existsSync(join(raiz, '.next', 'BUILD_ID'))) {
   console.error('Sem build em .next/. Rode `npm run build` antes (ou `npm test`).');
   process.exit(1);
@@ -347,7 +349,10 @@ try {
    * verificações voltam a esperar 404.
    */
   console.log('\nNada simulado vai a público; sacola, recibo e política acesos');
-  for (const caminho of ['/produto/parmigiano-reggiano-24-meses', '/blog/jamon-de-bellota', '/eventos/nicolini-e-rustichella']) {
+  /* O produto usa um endereço que o Engine nunca aceita (dois hífens seguidos; ver o Slug em
+     packages/contracts/src/products.ts): um nome do simulado pode virar produto real, como o
+     Parmigiano Reggiano 24 meses em 11/2026. */
+  for (const caminho of [`/produto/${PRODUTO_QUE_NAO_EXISTE}`, '/blog/jamon-de-bellota', '/eventos/nicolini-e-rustichella']) {
     const r = await pedir(caminho);
     conferir(`${caminho} → 404 com a página do site`, r.status === 404 && r.corpo.includes('Página não encontrada'), `veio ${r.status}`);
   }
@@ -525,7 +530,7 @@ try {
   const locs = [...sitemap.corpo.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
   conferir('sitemap.xml → 200 com as quatro páginas fixas', sitemap.status === 200 && ['/', '/a-loja', '/bistro', '/rustichella'].every((p) => locs.includes(p)), locs.join(' '));
   /* Blog, Eventos e Produtos entram conforme o Engine; as páginas que o site trava e o simulado, nunca. */
-  const proibidasNoSitemap = locs.filter((p) => /^\/(sacola|pedido|politica-de-privacidade)(\/|$)|parmigiano-reggiano-24-meses|jamon-de-bellota/.test(p));
+  const proibidasNoSitemap = locs.filter((p) => /^\/(sacola|pedido|politica-de-privacidade)(\/|$)|jamon-de-bellota/.test(p));
   conferir('sitemap.xml sem página travada nem simulada', proibidasNoSitemap.length === 0, locs.join(' '));
 } catch (erro) {
   falhas++;
