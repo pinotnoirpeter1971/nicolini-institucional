@@ -43,7 +43,8 @@ function PedidosDoAparelho({ atual }: { atual?: string }) {
   useEffect(() => setLista(pedidosDoAparelho().filter((p) => p.token !== atual)), [atual]);
   if (!lista.length) return null;
   return (
-    <section className="do-aparelho" aria-labelledby="do-aparelho">
+    // Fora da Audiência do site (data-pulso-ignore): o texto dos links é o número do pedido.
+    <section className="do-aparelho" aria-labelledby="do-aparelho" data-pulso-ignore="">
       <p className="eyebrow" id="do-aparelho">
         Pedidos feitos neste aparelho
       </p>
@@ -260,7 +261,7 @@ export function PaginaDoRecibo() {
       <PedidosDoAparelho atual={token ?? undefined} />
 
       {painel && (
-        <p className="recibo__equipe">
+        <p className="recibo__equipe" data-pulso-ignore="">
           <a href={painel} rel="nofollow">
             Equipe: abrir no painel
           </a>

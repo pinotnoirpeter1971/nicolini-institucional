@@ -44,7 +44,16 @@ export default function Pagina() {
         <h2>Com quem o site fala</h2>
         <p>
           As fontes e as fotos saem do próprio site. Nas matérias com vídeo, a imagem de capa pode vir do YouTube, e o player só é carregado se você
-          tocar nele, no modo sem cookies de rastreio. As páginas com mapa mostram o Google Maps. Não usamos ferramentas de métricas nem de anúncios.
+          tocar nele, no modo sem cookies de rastreio. As páginas com mapa mostram o Google Maps. Não usamos ferramentas de anúncios.
+        </p>
+
+        <h2>Como contamos as visitas</h2>
+        <p>
+          Para saber o que funciona no site, contamos as visitas sem cookies e sem guardar nada no seu navegador: as páginas abertas e por quanto
+          tempo, de onde você chegou (um link do Instagram, uma busca), o tipo de aparelho, a cidade aproximada e em quais links e botões você
+          tocou. Nunca o que você digita. O seu endereço de internet não é guardado: ele vira um código que muda todo dia e não pode ser desfeito.
+          O caminho de cada visita fica guardado por 90 dias e só a loja e a Capilano, que cuida do site, veem; depois, ficam só os
+          totais do dia. Nada disso é vendido nem usado para anúncios.
         </p>
 
         <h2>Dúvidas</h2>

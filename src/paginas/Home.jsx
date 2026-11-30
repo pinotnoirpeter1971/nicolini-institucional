@@ -26,7 +26,7 @@ import { Abertura } from '../ui/Abertura';
 function TabuaDeFrios() {
   const conversa = `https://wa.me/${casa.whatsapp.link}?text=${encodeURIComponent('Olá! Quero saber da tábua de frios da Nicolini.')}`;
   return (
-    <section className="destaque-vermelho" aria-labelledby="tabua-de-frios">
+    <section className="destaque-vermelho" aria-labelledby="tabua-de-frios" data-secao="tabua-de-frios">
       <div className="wrap destaque-vermelho__grade">
         <Reveal className="destaque-vermelho__foto">
           <img src="/media/blog/cestas.jpg" alt="Caixa vermelha da Nicolini com a seleção de frios" width="1000" height="1500" loading="lazy" decoding="async" />
@@ -77,7 +77,7 @@ function Departamentos({ departamentos }) {
     ? departamentos.map((d) => ({ chave: d.slug, nome: d.name, href: `/produtos/${d.slug}`, foto: <FotoDoDepartamento departamento={d} sizes="(max-width: 760px) 50vw, 16vw" /> }))
     : setores.map((s) => ({ chave: s.id, nome: s.nome, href: null, foto: <img src={s.foto} alt="" loading="lazy" decoding="async" /> }));
   return (
-    <section className="home-departamentos" aria-labelledby="nossos-produtos">
+    <section className="home-departamentos" aria-labelledby="nossos-produtos" data-secao="departamentos">
       <div className="wrap">
         <Reveal className="home-cabeca">
           <div>
@@ -143,7 +143,7 @@ export default function Home({ departamentos = [], destaques = [], recentes = []
       <Abertura aberturas={aberturas} ctaPadrao={modulos.produtos} />
       {departamentos && <Departamentos departamentos={departamentos} />}
       {destaques.length > 0 && (
-        <section className="home-selecao" aria-labelledby="selecao-da-semana">
+        <section className="home-selecao" aria-labelledby="selecao-da-semana" data-secao="selecao-da-semana">
           <div className="wrap">
             <Reveal className="home-cabeca">
               <div>
@@ -171,7 +171,7 @@ export default function Home({ departamentos = [], destaques = [], recentes = []
       )}
       {conteudoAConfirmar.tabuaDeFrios && <TabuaDeFrios />}
       {recentes.length > 0 && (
-        <section id="blog" className="band band--soft section section--blog">
+        <section id="blog" className="band band--soft section section--blog" data-secao="blog">
           <div className="wrap blog__layout">
             <Reveal className="blog__intro">
               <p className="eyebrow">Blog Nicolini</p>
@@ -204,7 +204,7 @@ export default function Home({ departamentos = [], destaques = [], recentes = []
         </section>
       )}
       {/* "A loja" do protótipo, com o texto e as fotos de "A casa" do site no ar. */}
-      <section id="a-casa" className="home-loja" aria-labelledby="a-loja">
+      <section id="a-casa" className="home-loja" aria-labelledby="a-loja" data-secao="a-loja">
         <div className="wrap home-loja__grade">
           <Reveal className="home-loja__fotos">
             <CasaFotos />

@@ -39,6 +39,7 @@ function Hero() {
 
   return (
     <section
+      data-secao="abertura"
       className={`hero hero--bistro ${pronto ? 'esta-pronto' : ''}`}
       ref={secao}
     >
@@ -83,7 +84,7 @@ export default function Bistro() {
     <>
       <Hero />
 
-      <section id="o-bistro" className="band band--paper section">
+      <section id="o-bistro" className="band band--paper section" data-secao="o-bistro">
         <Reveal className="manifesto">
           <h2>
             O empório
@@ -110,13 +111,13 @@ export default function Bistro() {
       {/* A galeria nasce colada no manifesto de proposito — a faixa de fotos e
           a continuacao do texto, nao uma secao nova —, entao so ha respiro
           embaixo. */}
-      <section className="band band--paper secao--galeria">
+      <section className="band band--paper secao--galeria" data-secao="galeria">
         <Reveal>
           <GaleriaBistro />
         </Reveal>
       </section>
 
-      <section className="band band--soft section">
+      <section className="band band--soft section" data-secao="cardapio">
         <div className="wrap">
           <Reveal className="secao__head">
             <div>
@@ -157,7 +158,7 @@ export default function Bistro() {
         </div>
       </section>
 
-      <section className="cozinha">
+      <section className="cozinha" data-secao="cozinha">
         <img src="/media/bistro/fogo.jpg" alt="Fogo alto na cozinha do bistrô" loading="lazy" />
         <Reveal className="cozinha__copy">
           <p className="eyebrow" style={{ color: 'var(--marca-tint)' }}>
@@ -171,7 +172,7 @@ export default function Bistro() {
         </Reveal>
       </section>
 
-      <section className="band band--paper section">
+      <section className="band band--paper section" data-secao="emporio">
         <div className="emporio">
           <Reveal className="emporio__figure">
             <img
@@ -204,7 +205,7 @@ export default function Bistro() {
         </div>
       </section>
 
-      <section id="como-chegar" className="band band--ink section">
+      <section id="como-chegar" className="band band--ink section" data-secao="como-chegar">
         <div className="wrap reserva__grid">
           <Reveal>
             <h2>Reserva</h2>
@@ -260,7 +261,7 @@ export default function Bistro() {
         </div>
       </section>
 
-      <section className="mapa" aria-label="Mapa com a localização do Bistrô Nicolini">
+      <section className="mapa" aria-label="Mapa com a localização do Bistrô Nicolini" data-secao="mapa">
         <iframe
           src={casa.mapsEmbed}
           title="Mapa com a localização do Bistrô Nicolini"

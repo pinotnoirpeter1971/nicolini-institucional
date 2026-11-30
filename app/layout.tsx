@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
+import Script from 'next/script';
 import type { ReactNode } from 'react';
-import { indexavel, siteUrl } from '../src/site';
+import { casaNoEngine, engineUrl, indexavel, laboratorio, siteUrl } from '../src/site';
 
 /*
  * CSS por área. A ORDEM DESTES IMPORTS É A CASCATA: é a ordem em que o
@@ -45,10 +46,20 @@ export const viewport: Viewport = {
   themeColor: '#161514',
 };
 
+/*
+ * Audiência do site (Engine D-158): o script do Engine mede páginas, origens,
+ * seções (`data-secao`) e cliques, sem cookie. No `next dev` só com um Engine
+ * de staging (NEXT_PUBLIC_ENGINE_URL); o /menu/ carrega o mesmo script no HTML dele.
+ */
+const medir = !laboratorio || Boolean(process.env.NEXT_PUBLIC_ENGINE_URL);
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-BR">
-      <body>{children}</body>
+      <body>
+        {children}
+        {medir && <Script src={`${engineUrl}/pulso.js`} data-casa={casaNoEngine} strategy="afterInteractive" />}
+      </body>
     </html>
   );
 }

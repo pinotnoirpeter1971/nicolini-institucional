@@ -152,6 +152,7 @@ export function Abertura({ aberturas, ctaPadrao }: Props) {
   return (
     <section
       ref={raiz}
+      data-secao="abertura"
       className={`hero hero--casa hero--carrossel${varias ? ' tem-varias' : ''}`}
       aria-roledescription={varias ? 'carrossel' : undefined}
       aria-label={varias ? 'Destaques da casa' : undefined}
