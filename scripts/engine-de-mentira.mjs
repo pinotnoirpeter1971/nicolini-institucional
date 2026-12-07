@@ -2,15 +2,22 @@
 /*
  * Engine de mentira, SÓ PARA TESTE: responde a leitura pública do Blog
  * (SPEC-BLOG §4) e das páginas próprias (Engine D-157) com dados de exemplo,
- * no formato do SDK. Serve a
- * scripts/testar-blog.mjs e as capturas de tela da trilha do Blog. Nada daqui
- * vai ao ar: o site de produção lê o Engine de verdade.
+ * no formato do SDK, e a conta de cliente (Engine D-162) com respostas fixas.
+ * Serve a scripts/testar-blog.mjs, a scripts/testar-contas.mjs e as capturas
+ * de tela da trilha do Blog. Nada daqui vai ao ar: o site de produção lê o
+ * Engine de verdade.
  *
- *   node scripts/engine-de-mentira.mjs [porta]      (PORT, FOTOS e MODO também valem)
+ *   node scripts/engine-de-mentira.mjs [porta]      (PORT, FOTOS, MODO e CONTA também valem)
  *
  * Controle: GET /__modo?valor=on|off|erro  (off = Blog desligado, 404 em tudo;
  * erro = 500) e GET /__contagem (as chamadas recebidas, para provar o cache).
  * As fotos apontam para FOTOS (padrão http://127.0.0.1:5184/media/blog/…).
+ *
+ * A conta: `estado.conta` ('off' = a casa sem o recurso Clientes, 404 em tudo,
+ * como a `nicolini` hoje; 'on' = ligado), ou GET /__conta?valor=on|off. Cada
+ * chamada a …/account/<ação> fica em `chamadasDaConta`, com o método, os
+ * cabeçalhos que importam e o corpo. As respostas são fixas, sem conta de
+ * verdade: só o que o teste do repasse precisa ver ir e voltar.
  */
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 const DIA = 86400000;
 const em = (dias) => new Date(Date.now() + dias * DIA).toISOString().slice(0, 10);
 
-export function criarEngineDeMentira({ fotos = 'http://127.0.0.1:5184', modo = 'on' } = {}) {
+export function criarEngineDeMentira({ fotos = 'http://127.0.0.1:5184', modo = 'on', conta = 'off' } = {}) {
   const foto = (arquivo, w, h, alt) => ({
     kind: 'image',
     url: `${fotos}/media/blog/${arquivo}`,
@@ -115,7 +122,58 @@ export function criarEngineDeMentira({ fotos = 'http://127.0.0.1:5184', modo = '
     return c;
   };
   const chamadas = [];
-  const estado = { modo };
+  const chamadasDaConta = [];
+  const estado = { modo, conta };
+
+  /* A conta de cliente (D-162): respostas fixas. O cookie de sessão é o de fora da produção (`conta-<casa>-s`). */
+  const contaDeExemplo = { name: 'Pessoa de Teste', email: 'pessoa@exemplo.test', phone: null, marketing: false, createdAt: `${em(-10)}T12:00:00.000Z` };
+  function responderConta(req, res, casa, acao, corpo) {
+    const json = (status, dados, cabecalhos = {}) => {
+      /* Os cabeçalhos que o Engine de verdade põe em toda resposta da conta. */
+      res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'private, no-store', 'referrer-policy': 'no-referrer', ...cabecalhos });
+      res.end(JSON.stringify(dados));
+    };
+    const recusa = (status, code, reason, message, cabecalhos) => json(status, { error: { code, reason, message } }, cabecalhos);
+    chamadasDaConta.push({
+      metodo: req.method,
+      casa,
+      acao,
+      cookie: req.headers.cookie ?? null,
+      origem: req.headers.origin ?? null,
+      xConta: req.headers['x-conta'] ?? null,
+      tipo: req.headers['content-type'] ?? null,
+      corpo,
+    });
+    if (estado.conta !== 'on') return recusa(404, 'NOT_FOUND', null, 'Não encontrado.');
+    const sessao = `conta-${casa}-s`;
+    const aviso = `conta-${casa}`;
+    const logado = (req.headers.cookie ?? '').split(';').some((c) => c.trim() === `${sessao}=sessao-de-teste`);
+    if (acao === 'config' && req.method === 'GET') {
+      return json(200, { data: { signupOpen: true, captchaSiteKey: null, limits: { passwordMin: 8, passwordMax: 128, codeDigits: 8, resendSeconds: 60 } } });
+    }
+    if (acao === 'login' && req.method === 'POST') {
+      let dados = {};
+      try {
+        dados = JSON.parse(corpo);
+      } catch {
+        /* corpo inválido: recusa abaixo */
+      }
+      if (dados.email === 'limite@exemplo.test') return recusa(429, 'LIMIT', null, 'Muitas tentativas. Aguarde um pouco e tente de novo.', { 'retry-after': '600' });
+      if (dados.email !== contaDeExemplo.email || dados.password !== 'senha-de-teste') return recusa(403, 'FORBIDDEN', 'invalid_credentials', 'E-mail ou senha incorretos.');
+      return json(200, { data: { account: contaDeExemplo } }, {
+        'set-cookie': [`${sessao}=sessao-de-teste; Path=/; HttpOnly; SameSite=Strict; Max-Age=3600`, `${aviso}=1; Path=/; SameSite=Lax; Max-Age=3600`],
+      });
+    }
+    if (acao === 'logout' && req.method === 'POST') {
+      return json(200, { data: {} }, { 'set-cookie': [`${sessao}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`, `${aviso}=; Path=/; SameSite=Lax; Max-Age=0`] });
+    }
+    if (acao === 'me' && req.method === 'GET') {
+      return logado ? json(200, { data: { account: contaDeExemplo } }) : recusa(401, 'UNAUTHENTICATED', 'session', 'Entre na sua conta para continuar.', { 'set-cookie': [`${aviso}=; Path=/; SameSite=Lax; Max-Age=0`] });
+    }
+    if (acao === 'history' && req.method === 'GET') return logado ? json(200, { data: { orders: [], reservations: [] } }) : recusa(401, 'UNAUTHENTICATED', 'session', 'Entre na sua conta para continuar.');
+    if (acao === 'intents' && req.method === 'POST') return logado ? json(200, { data: {} }) : recusa(401, 'UNAUTHENTICATED', 'session', 'Entre na sua conta para continuar.');
+    return json(200, { data: {} });
+  }
 
   const servidor = createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
@@ -128,6 +186,21 @@ export function criarEngineDeMentira({ fotos = 'http://127.0.0.1:5184', modo = '
       return enviar(200, { modo: estado.modo });
     }
     if (url.pathname === '/__contagem') return enviar(200, { chamadas });
+    if (url.pathname === '/__conta') {
+      estado.conta = url.searchParams.get('valor') || 'on';
+      return enviar(200, { conta: estado.conta });
+    }
+    const daConta = url.pathname.match(/^\/api\/v1\/public\/restaurants\/([^/]+)\/account\/([^/]+)$/);
+    if (daConta) {
+      let corpo = '';
+      req.setEncoding('utf8');
+      req.on('data', (d) => (corpo += d));
+      req.on('end', () => responderConta(req, res, daConta[1], daConta[2], corpo));
+      return undefined;
+    }
+    /* A leitura do /menu (repassada por /menu-engine): só o bastante para o teste de rotas ver o repasse chegar. */
+    const daCasa = url.pathname.match(/^\/api\/v1\/public\/restaurants\/([^/]+)$/);
+    if (daCasa) return enviar(200, { data: { key: daCasa[1] } });
     const m = url.pathname.match(/^\/api\/v1\/public\/restaurants\/[^/]+\/blog(\/.*)?$/);
     if (!m) return enviar(404, { error: { code: 'NOT_FOUND', message: 'Não encontrado.' } });
     chamadas.push(m[1] || '/');
@@ -161,11 +234,11 @@ export function criarEngineDeMentira({ fotos = 'http://127.0.0.1:5184', modo = '
     if (achado) return enviar(200, { data: achado });
     return enviar(404, { error: { code: 'NOT_FOUND', message: 'Não encontrado.' } });
   });
-  return { servidor, chamadas, estado, posts, paginas };
+  return { servidor, chamadas, chamadasDaConta, estado, posts, paginas };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const porta = Number(process.argv[2] || process.env.PORT || 3281);
-  const { servidor } = criarEngineDeMentira({ fotos: process.env.FOTOS || 'http://127.0.0.1:5184', modo: process.env.MODO || 'on' });
+  const { servidor } = criarEngineDeMentira({ fotos: process.env.FOTOS || 'http://127.0.0.1:5184', modo: process.env.MODO || 'on', conta: process.env.CONTA || 'off' });
   servidor.listen(porta, '127.0.0.1', () => console.log(`Engine de mentira em http://127.0.0.1:${porta}`));
 }

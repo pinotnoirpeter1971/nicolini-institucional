@@ -26,6 +26,8 @@ import '../src/styles/produtos.css';
 import '../src/styles/blog.css';
 import '../src/styles/pagina.css';
 import '../src/styles/pedido.css';
+/* Conta de cliente (07/12/2026). */
+import '../src/styles/conta.css';
 
 /* O layout raiz não chama o Engine (SPEC-SITE §1.6). */
 export const metadata: Metadata = {

@@ -363,6 +363,43 @@ try {
   conferir('/sacola noindex', /<meta name="robots" content="noindex/.test(sacola.corpo));
 
   /*
+   * A conta de cliente (Engine D-162, 07/12/2026). Aqui, só o que não depende do
+   * Engine: os cabeçalhos das telas, o repasse no manifesto (só as ações da lista)
+   * e os textos legais fora do ar enquanto `politicaDeContasNoAr` (src/site.ts)
+   * for `false`. O resto está em testar-contas.mjs.
+   */
+  console.log('\nConta de cliente');
+  const telaDaConta = await pedir('/conta/entrar');
+  conferir(
+    '/conta/entrar (no ar ou 404, conforme o Engine) sem referrer e fora dos buscadores',
+    [200, 404].includes(telaDaConta.status) && telaDaConta.headers['referrer-policy'] === 'no-referrer' && telaDaConta.headers['x-robots-tag'] === 'noindex',
+    `${telaDaConta.status} ${telaDaConta.headers['referrer-policy']} ${telaDaConta.headers['x-robots-tag']}`,
+  );
+  {
+    const { rewrites } = JSON.parse(readFileSync(join(raiz, '.next', 'routes-manifest.json'), 'utf8'));
+    const repasse = (Array.isArray(rewrites) ? [] : rewrites.beforeFiles).filter((r) => r.source.startsWith('/conta-api'));
+    const acoes = ['config', 'signup', 'signup-confirm', 'code-resend', 'login', 'logout', 'password-forgot', 'password-reset', 'password-change', 'me', 'history', 'intents', 'export', 'delete'];
+    const deFora = ['/conta-api', '/conta-api/', '/conta-api/qualquer', '/conta-api/login/extra', '/conta-api/loginx', '/conta-api/admin/login', '/conta/login'];
+    conferir('/conta-api/<ação> tem um repasse só, para …/account/<ação> no Engine', repasse.length === 1 && /\/api\/v1\/public\/restaurants\/[^/]+\/account\/:acao$/.test(repasse[0].destination), repasse.map((r) => r.destination).join(' '));
+    for (const flags of ['', 'i']) {
+      const re = new RegExp(repasse[0]?.regex ?? '$^', flags);
+      conferir(
+        `[${flags ? 'sem' : 'com'} diferença de caixa] o repasse casa as ${acoes.length} ações da conta e nada fora da lista`,
+        acoes.every((a) => re.test(`/conta-api/${a}`)) && deFora.every((c) => !re.test(c)),
+        [...acoes.filter((a) => !re.test(`/conta-api/${a}`)), ...deFora.filter((c) => re.test(c))].join(' '),
+      );
+    }
+  }
+  const foraDaLista = await pedir('/conta-api/qualquer');
+  conferir('/conta-api/qualquer não é repassado: 404 do site, sem guardar', foraDaLista.status === 404 && /no-store/.test(foraDaLista.headers['cache-control'] || ''), `${foraDaLista.status} ${foraDaLista.headers['cache-control']}`);
+  if (!/export const politicaDeContasNoAr: boolean = true;/.test(readFileSync(join(raiz, 'src', 'site.ts'), 'utf8'))) {
+    for (const caminho of ['/termos-de-uso', '/politica-de-privacidade/rascunho']) {
+      const r = await pedir(caminho);
+      conferir(`${caminho} → 404 (texto ainda não aprovado: só no laboratório)`, r.status === 404 && !/RASCUNHO/.test(r.corpo), `veio ${r.status}`);
+    }
+  }
+
+  /*
    * A busca provisória (12/11/2026): /busca filtra no navegador o catálogo de
    * /busca/catalogo.json, guardado por 60 s. Nenhuma página roda função a cada
    * visita: o manifesto do build prova isso sem depender do Engine (com ele fora
@@ -372,7 +409,7 @@ try {
    */
   console.log('\nPáginas guardadas (nenhuma roda função por visita)');
   const prerender = JSON.parse(readFileSync(join(raiz, '.next', 'prerender-manifest.json'), 'utf8')).routes;
-  for (const [rota, segundos] of [['/produtos', 60], ['/busca/catalogo.json', 60], ['/busca', 60], ['/a-loja', 60], ['/bistro', 60], ['/rustichella', 60], ['/sacola', 60], ['/pedido', 60]]) {
+  for (const [rota, segundos] of [['/produtos', 60], ['/busca/catalogo.json', 60], ['/busca', 60], ['/a-loja', 60], ['/bistro', 60], ['/rustichella', 60], ['/sacola', 60], ['/pedido', 60], ['/conta', 60], ['/conta/entrar', 60], ['/conta/criar', 60], ['/conta/recuperar', 60]]) {
     const r = prerender[rota];
     conferir(`${rota} pronta no build (revalida: ${segundos === false ? 'nunca' : `${segundos} s`})`, Boolean(r) && r.initialRevalidateSeconds === segundos, JSON.stringify(r && r.initialRevalidateSeconds));
   }
@@ -410,6 +447,8 @@ try {
   /* O Blog só entra no menu com ele ligado no Engine (src/moldura/Moldura.tsx); desligado, /blog é 404 (testar-blog). */
   const comBlog = (await pedir('/blog')).status === 200;
   const casaDoSite = comBlog ? '/,/bistro,/eventos,/blog' : '/,/bistro,/eventos';
+  /* A conta só vira link no header com o recurso Clientes ligado no Engine (src/moldura/Moldura.tsx); desligado, /conta… é 404 (testar-contas). */
+  const comConta = (await pedir('/conta/entrar')).status === 200;
   for (const caminho of ['/', '/a-loja', '/bistro', '/rustichella']) {
     const r = await pedir(caminho);
     const links = [...r.corpo.matchAll(/href="(\/[^"#?]*)/g)].map((m) => m[1]);
@@ -446,19 +485,21 @@ try {
     /*
      * Decisão de Pedro (12/11/2026): conta e curtidos ficam à vista, mas
      * travados. Todos desativados, nenhum leva a página que não existe, nada
-     * de formulário; as peças de fora do header seguem apagadas.
+     * de formulário; as peças de fora do header seguem apagadas. Com a conta
+     * de cliente ligada no Engine (07/12/2026), a conta destrava e vira link
+     * para /conta/entrar; curtidos segue travado.
      */
     const travadas = [...r.corpo.matchAll(/<button\b[^>]*class="(cabecalho__icone|cabecalho__travado)"[^>]*>/g)];
     const soltas = travadas.filter((m) => !m[0].includes('aria-disabled="true"')).map((m) => m[1]);
     /* Busca e Departamentos destravados (12/11/2026; a busca é provisória): form GET para /busca e botão que abre as categorias. */
     const formBusca = r.corpo.match(/<form\b[^>]*role="search"[^>]*>/g) ?? [];
     conferir(
-      `${caminho} com conta e curtidos travados; busca (GET /busca) e Departamentos ativos`,
-      travadas.length === 4 && soltas.length === 0 && formBusca.length === 1 && formBusca[0].includes('action="/busca"') &&
+      `${caminho} com ${comConta ? 'a conta ligada (link para /conta/entrar) e curtidos travado' : 'conta e curtidos travados'}; busca (GET /busca) e Departamentos ativos`,
+      travadas.length === (comConta ? 2 : 4) && links.includes('/conta/entrar') === comConta && soltas.length === 0 && formBusca.length === 1 && formBusca[0].includes('action="/busca"') &&
         (!header.includes('lista-de-departamentos') || /<button\b[^>]*class="cabecalho__departamentos"[^>]*aria-expanded="false"/.test(r.corpo)),
       `${travadas.length} botões, soltos: ${soltas.join(' ') || 'nenhum'}, busca: ${formBusca.join(' ')}`,
     );
-    const semPagina = links.filter((l) => /^\/(buscar|conta|minha-conta|curtidos|favoritos|departamentos|cep|checkout|entrar)(\/|$)/.test(l));
+    const semPagina = links.filter((l) => /^\/(buscar|conta|minha-conta|curtidos|favoritos|departamentos|cep|checkout|entrar)(\/|$)/.test(l) && !(comConta && l === '/conta/entrar'));
     conferir(`${caminho} sem link para página que não existe`, semPagina.length === 0 && !/<form\b(?![^>]*role="search")/.test(r.corpo), semPagina.join(' '));
     conferir(`${caminho} sem newsletter, selos de pagamento nem promessa de entrega`, !/newsletter|rodape__pagamentos|Entrega grátis/.test(r.corpo));
     conferir(`${caminho} sem o laboratório`, !/laboratorio|dados simulados/i.test(r.corpo));
@@ -530,7 +571,7 @@ try {
   const locs = [...sitemap.corpo.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
   conferir('sitemap.xml → 200 com as quatro páginas fixas', sitemap.status === 200 && ['/', '/a-loja', '/bistro', '/rustichella'].every((p) => locs.includes(p)), locs.join(' '));
   /* Blog, Eventos e Produtos entram conforme o Engine; as páginas que o site trava e o simulado, nunca. */
-  const proibidasNoSitemap = locs.filter((p) => /^\/(sacola|pedido|politica-de-privacidade)(\/|$)|jamon-de-bellota/.test(p));
+  const proibidasNoSitemap = locs.filter((p) => /^\/(sacola|pedido|politica-de-privacidade|conta|termos-de-uso)(\/|$)|jamon-de-bellota/.test(p));
   conferir('sitemap.xml sem página travada nem simulada', proibidasNoSitemap.length === 0, locs.join(' '));
 } catch (erro) {
   falhas++;

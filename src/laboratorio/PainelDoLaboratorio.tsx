@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { MARCA_DO_LABORATORIO } from '../engine/simulado/dados';
 import { CENARIOS, RECIBOS_DE_EXEMPLO, cenarioAtual, escolherCenario, recomecar, sacolaDeExemplo, type NomeDoCenario } from '../engine/simulado/navegador';
+import { CENARIOS_DA_CONTA, cenarioDaConta, entrarComExemplo, escolherCenarioDaConta, recomecarConta, type CenarioDaConta } from '../engine/simulado/conta';
+import { contaMudou } from '../conta/aviso';
 import { abrirPainel, esvaziar, substituir } from '../sacola/armazem';
 
 /*
@@ -12,6 +14,10 @@ import { abrirPainel, esvaziar, substituir } from '../sacola/armazem';
  *
  * Também lê o endereço, para as capturas: `?sacola=cheia|com-avisos|vazia`,
  * `?simular=<cenário do envio>` e `?painel=sacola`.
+ *
+ * A conta de cliente é simulada neste navegador (src/engine/simulado/conta.ts):
+ * os botões de "A conta" entram com a conta de exemplo, saem ou zeram tudo, e
+ * abrem a tela certa (página inteira, para ela nascer já no estado escolhido).
  */
 
 const TELAS: Array<[string, string]> = [
@@ -45,7 +51,15 @@ const TELAS: Array<[string, string]> = [
   ['Recibo não enviado', `/pedido?simular=normal#${RECIBOS_DE_EXEMPLO.novo}`],
   ['Recibo em atendimento', `/pedido#${RECIBOS_DE_EXEMPLO.emAtendimento}`],
   ['Recibo não encontrado', `/pedido#${RECIBOS_DE_EXEMPLO.naoEncontrado}`],
-  ['Política de privacidade', '/politica-de-privacidade'],
+  ['Conta: entrar', '/conta/entrar'],
+  ['Conta: criar', '/conta/criar'],
+  ['Conta: criar, cadastros fechados', '/conta/criar?simular=cadastro-fechado'],
+  ['Conta: criar, com desafio contra robô', '/conta/criar?simular=desafio'],
+  ['Conta: recuperar a senha', '/conta/recuperar'],
+  ['Conta desligada no Engine (404)', '/conta/entrar?simular=desligada'],
+  ['Política de privacidade (no ar)', '/politica-de-privacidade'],
+  ['Política nova, com a conta (rascunho)', '/politica-de-privacidade/rascunho'],
+  ['Termos de uso da conta (rascunho)', '/termos-de-uso'],
   ['Bistrô', '/bistro'],
   ['Loja física', '/a-loja'],
   ['404', '/nao-existe'],
@@ -70,6 +84,7 @@ const ESTILO = `
 export default function PainelDoLaboratorio() {
   const [aberto, setAberto] = useState(false);
   const [cenario, setCenario] = useState<NomeDoCenario>('normal');
+  const [daConta, setDaConta] = useState<CenarioDaConta>('normal');
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -82,6 +97,7 @@ export default function PainelDoLaboratorio() {
     }
     if (simular && simular in CENARIOS) escolherCenario(simular);
     setCenario(cenarioAtual());
+    setDaConta(cenarioDaConta());
     if (params.get('painel') === 'sacola') abrirPainel();
   }, []);
 
@@ -118,6 +134,33 @@ export default function PainelDoLaboratorio() {
             </button>
             <button type="button" onClick={() => esvaziar()}>
               Esvaziar
+            </button>
+          </div>
+          <p className="laboratorio__titulo">A conta (simulada neste navegador)</p>
+          <select
+            aria-label="O que a conta responde"
+            value={daConta}
+            onChange={(e) => {
+              const v = e.target.value as CenarioDaConta;
+              escolherCenarioDaConta(v);
+              setDaConta(v);
+            }}
+          >
+            {Object.entries(CENARIOS_DA_CONTA).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+          <div className="laboratorio__acoes">
+            <button type="button" onClick={() => { entrarComExemplo(); window.location.assign('/conta'); }}>
+              Entrar com a conta de exemplo
+            </button>
+            <button type="button" onClick={() => { entrarComExemplo(true); window.location.assign('/conta'); }}>
+              Conta nova (sem histórico nem WhatsApp)
+            </button>
+            <button type="button" onClick={() => { recomecarConta(); contaMudou(); setDaConta('normal'); }}>
+              Sair e apagar as contas
             </button>
           </div>
           <p className="laboratorio__titulo">Telas e estados</p>

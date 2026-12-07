@@ -28,6 +28,14 @@ export const modulos = {
   pedidos: true,
   /** /politica-de-privacidade. Texto ainda não aprovado: acende com Pedidos. */
   privacidade: true,
+  /**
+   * A conta de cliente (Engine D-162): o ícone do header e as telas /conta…
+   * Como o Blog, só aparece com o recurso Clientes ligado no Engine para a
+   * casa (src/moldura/Moldura.tsx): desligado, o ícone fica travado como
+   * sempre e /conta… responde 404, sem deploy. Criar conta depende ainda de
+   * `politicaDeContasNoAr` (src/site.ts).
+   */
+  conta: true,
 };
 
 /*
@@ -48,6 +56,7 @@ export const pecasDeLoja = {
   busca: 'ativa',
   /* A casa não vai ter CEP (Pedro, 19/11/2026): no lugar dele, "Visite-nos ↗" (Cabecalho.tsx). */
   cep: 'apagada',
+  /* Travada enquanto a casa não tem o recurso Clientes ligado no Engine; ligado, vira o link da conta (`modulos.conta`). */
   conta: 'travada',
   curtidos: 'travada',
   /* Destravado em 12/11/2026 (pedido de Pedro): abre a lista das categorias de Produtos. */

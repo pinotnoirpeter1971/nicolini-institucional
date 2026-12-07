@@ -131,9 +131,9 @@ function Departamentos({ departamentos }) {
  * aceso e com conteúdo.
  *
  * @param {{
- *   departamentos?: Pick<import('../engine/sdk-0.9.0/index.js').PublicProductCategoryData, 'slug' | 'name' | 'photo'>[] | null,
- *   destaques?: import('../engine/sdk-0.9.0/index.js').PublicProductCardData[],
- *   recentes?: import('../engine/sdk-0.9.0/index.js').BlogCardData[],
+ *   departamentos?: Pick<import('../engine/sdk-0.10.0/index.js').PublicProductCategoryData, 'slug' | 'name' | 'photo'>[] | null,
+ *   destaques?: import('../engine/sdk-0.10.0/index.js').PublicProductCardData[],
+ *   recentes?: import('../engine/sdk-0.10.0/index.js').BlogCardData[],
  *   aberturas?: import('../engine/fonte').AberturaDaHome[],
  * }} props
  */

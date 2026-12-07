@@ -23,6 +23,7 @@ import {
 } from '../menu-do-site';
 import { abrirPainel, useSacola } from '../sacola/armazem';
 import { Arrow, Busca, Chevron, Fechar, Menu, Pin, Sacola } from '../components/Icons';
+import { ContaNoCabecalho } from './ContaNoCabecalho';
 import { CampoDeBusca, FaixaDeAnuncio, IconeConta, IconeCurtidos } from './Guardadas';
 import { useAbertura } from './abertura';
 
@@ -32,6 +33,8 @@ import { useAbertura } from './abertura';
  *
  * Duas linhas, brancas, presas no topo. Em cima: logo, busca, "Visite-nos ↗"
  * (no lugar do CEP, que a casa não vai ter), conta e curtidos travados, sacola.
+ * A conta vira link (`comConta`) quando a casa tem o recurso Clientes ligado no
+ * Engine (ContaNoCabecalho.tsx); sem ele, segue travada.
  * Embaixo, a linha é de quem está na página (src/menu-do-site.ts): à esquerda,
  * Departamentos e as categorias (do Engine) ou a navegação do Bistrô e das
  * landings de evento; à direita, na cor da área, a casa toda (Empório · Bistrô
@@ -89,7 +92,7 @@ function ContadorDaSacola() {
   );
 }
 
-export function Cabecalho({ categorias, comBlog }: { categorias: DepartamentoDoMenu[]; comBlog: boolean }) {
+export function Cabecalho({ categorias, comBlog, comConta }: { categorias: DepartamentoDoMenu[]; comBlog: boolean; comConta: boolean }) {
   /* Na revalidação da home (ISR), a Vercel renderiza o caminho como "/index": é a mesma página, e
    * sem isto o servidor manda o header comum e o navegador o da abertura (erro de hidratação). */
   const lido = (usePathname() ?? '/').toLowerCase();
@@ -360,7 +363,7 @@ export function Cabecalho({ categorias, comBlog }: { categorias: DepartamentoDoM
                 </b>
               </span>
             </a>
-            {travada('conta') && <IconeConta />}
+            {comConta ? <ContaNoCabecalho /> : travada('conta') && <IconeConta />}
             {travada('curtidos') && <IconeCurtidos />}
             {abertura && temBusca && (
               <button
@@ -476,8 +479,9 @@ export function Cabecalho({ categorias, comBlog }: { categorias: DepartamentoDoM
                 )}
               </>
             )}
+            {comConta && <ContaNoCabecalho comRotulo />}
             {travada('curtidos') && <IconeCurtidos comRotulo />}
-            {travada('conta') && <IconeConta comRotulo />}
+            {!comConta && travada('conta') && <IconeConta comRotulo />}
           </div>
         </nav>
       </header>

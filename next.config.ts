@@ -1,5 +1,7 @@
 import type { NextConfig } from 'next';
-import { engineUrl, indexavel } from './src/site';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { casaNoEngine, engineUrl, indexavel, politicaDeContasNoAr, versaoDosTermos } from './src/site';
 
 /*
  * O que era o vercel.json (Vite) vive aqui agora.
@@ -58,6 +60,52 @@ const mesmaPagina = (pagina: string) => ({
  * laboratório (next dev) não há restrição de quadros. */
 const emProducao = process.env.NODE_ENV === 'production';
 
+/*
+ * Conta de cliente (Engine D-162). O navegador não fala com o Engine na conta:
+ * chama /conta-api/<ação> neste domínio, e o site repassa. Assim a sessão vive
+ * num cookie HttpOnly do próprio site, que o Engine grava pela resposta
+ * repassada. Só estas ações passam (as `ACCOUNT_ACTIONS` do Engine, um trecho
+ * cada); qualquer outro endereço em /conta-api é 404 do site e não chega lá.
+ */
+const ACOES_DA_CONTA = [
+  'config', 'signup', 'signup-confirm', 'code-resend', 'login', 'logout', 'password-forgot', 'password-reset',
+  'password-change', 'me', 'history', 'intents', 'export', 'delete',
+];
+/* No laboratório com dados simulados (`next dev` sem NEXT_PUBLIC_SITE_DADOS=engine)
+ * a conta é respondida no próprio navegador (src/engine/simulado/conta.ts) e
+ * nada é repassado: /conta-api responde 404 ali, e nenhum clique do laboratório
+ * chega a um Engine de verdade. */
+const contaSimulada = process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_SITE_DADOS !== 'engine';
+
+/*
+ * O aviso de guarda de dados da reserva mora no /menu, um app estático que não
+ * lê src/site.ts: a chave dele (`customerRecordNotice`) fica no config do
+ * próprio app. As duas têm de dizer o mesmo; diferentes, o build cai, para o
+ * aviso nunca ir ao ar pela metade.
+ */
+const avisoNoMenu = /customerRecordNotice:\s*true/.test(readFileSync(join(process.cwd(), 'public', 'menu', 'js', 'engine-config.js'), 'utf8'));
+if (avisoNoMenu !== politicaDeContasNoAr) {
+  throw new Error(
+    `politicaDeContasNoAr (src/site.ts) vale ${politicaDeContasNoAr}, mas customerRecordNotice (public/menu/js/engine-config.js) vale ${avisoNoMenu}. Deixe as duas chaves iguais.`,
+  );
+}
+
+/*
+ * A política nova não vai ao ar com ponto em aberto. Com a chave ligada, o
+ * build cai se sobrar marca `<AConfirmar>` nos textos de src/legal ou se a
+ * versão registrada no aceite ainda for a do rascunho.
+ */
+if (politicaDeContasNoAr) {
+  const pasta = join(process.cwd(), 'src', 'legal');
+  const emAberto = readdirSync(pasta).filter((arquivo) => readFileSync(join(pasta, arquivo), 'utf8').includes('<AConfirmar'));
+  if (emAberto.length) {
+    throw new Error(`politicaDeContasNoAr está ligada, mas ainda há pontos "A confirmar" em src/legal: ${emAberto.join(', ')}. Feche cada um antes de publicar.`);
+  }
+  if (/rascunho/i.test(versaoDosTermos)) {
+    throw new Error(`politicaDeContasNoAr está ligada, mas versaoDosTermos (src/site.ts) ainda vale "${versaoDosTermos}". Troque pela data do texto aprovado.`);
+  }
+}
+
 const nextConfig: NextConfig = {
   /* Só os testes de build trocam (scripts/testar-catalogo.mjs, testar-blog.mjs): outro build, sem pisar no .next. */
   distDir: process.env.NEXT_DIST_DIR || '.next',
@@ -107,6 +155,14 @@ const nextConfig: NextConfig = {
           source: '/menu-engine/api/v1/public/restaurants/nicolini',
           destination: `${engineUrl}/api/v1/public/restaurants/nicolini`,
         },
+        ...(contaSimulada
+          ? []
+          : [
+              {
+                source: `/conta-api/:acao(${ACOES_DA_CONTA.join('|')})`,
+                destination: `${engineUrl}/api/v1/public/restaurants/${casaNoEngine}/account/:acao`,
+              },
+            ]),
       ],
       /* Só quando o endereço exato não é página nem arquivo: o caminho em
        * minúsculas nunca passa por aqui. */
@@ -131,11 +187,22 @@ const nextConfig: NextConfig = {
     if (!indexavel) {
       comuns.push({ key: 'X-Robots-Tag', value: 'noindex' });
     }
+    /* A conta não manda o endereço a ninguém e fica fora dos buscadores. */
+    const daConta = [
+      { key: 'Referrer-Policy', value: 'no-referrer' },
+      { key: 'X-Robots-Tag', value: 'noindex' },
+    ];
     return [
       { source: '/:caminho*', headers: comuns },
       /* O recibo (/pedido#<token>) não manda o endereço a ninguém (SPEC-SITE
        * §7.1). Regra depois da geral: a última vence na mesma chave. */
       { source: '/pedido', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },
+      /* As telas (/conta, /conta/entrar…) e o repasse. No repasse, quem diz
+       * que a resposta não se guarda é o próprio Engine (`private, no-store`
+       * em toda resposta da conta); a regra daqui cobre o que o site responde
+       * sozinho em /conta-api (o 404 de um endereço fora da lista). */
+      { source: '/conta/:caminho*', headers: daConta },
+      { source: '/conta-api/:caminho*', headers: [...daConta, { key: 'Cache-Control', value: 'private, no-store' }] },
     ];
   },
 };

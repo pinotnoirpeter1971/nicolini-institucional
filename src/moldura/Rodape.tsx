@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { casa } from '../data/casa';
 import { itensAcesos, lojaFisica, menuPrincipal, modulos, pecasDeLoja, todosOsProdutos } from '../menu-do-site';
 import { Arrow } from '../components/Icons';
+import { politicaDeContasNoAr } from '../site';
 import { Newsletter, SelosDePagamento } from './Guardadas';
 import { Redes } from './Redes';
 import { AssinaturaCapilano } from './AssinaturaCapilano';
@@ -71,6 +72,8 @@ export function Rodape({ comBlog }: { comBlog: boolean }) {
             </Link>
           ))}
           {modulos.privacidade && <Link href="/politica-de-privacidade">Política de privacidade</Link>}
+          {/* Os termos da conta só entram no rodapé depois de aprovados (src/site.ts). */}
+          {politicaDeContasNoAr && <Link href="/termos-de-uso">Termos de uso</Link>}
         </section>
 
         <section>

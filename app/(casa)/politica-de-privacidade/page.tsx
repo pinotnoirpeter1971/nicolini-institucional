@@ -1,7 +1,9 @@
 import { notFound } from 'next/navigation';
 import { casa } from '../../../src/data/casa';
 import { metadadosDaPagina } from '../../../src/metadados';
+import { PoliticaComContas } from '../../../src/legal/PoliticaComContas';
 import { modulos } from '../../../src/menu-do-site';
+import { politicaDeContasNoAr } from '../../../src/site';
 import { Migalhas } from '../../../src/ui/Migalhas';
 
 /*
@@ -9,6 +11,10 @@ import { Migalhas } from '../../../src/ui/Migalhas';
  * partida, curto, para Pedro e a casa revisarem antes da ativação: acende junto
  * com Pedidos (src/menu-do-site.ts). Declara o que o site faz hoje e o que o
  * pedido acrescenta.
+ *
+ * Conta de cliente (Engine D-162): a política nova, que fala da conta, está em
+ * src/legal/PoliticaComContas.tsx, em rascunho. Ela toma o lugar deste texto
+ * quando Pedro ligar `politicaDeContasNoAr` (src/site.ts); até lá vale este.
  */
 export const metadata = metadadosDaPagina({
   caminho: '/politica-de-privacidade',
@@ -18,6 +24,7 @@ export const metadata = metadadosDaPagina({
 
 export default function Pagina() {
   if (!modulos.privacidade) notFound();
+  if (politicaDeContasNoAr) return <PoliticaComContas rascunho={false} />;
   return (
     <article className="texto-legal wrap">
       <Migalhas itens={[{ rotulo: 'Início', href: '/' }, { rotulo: 'Política de privacidade' }]} />

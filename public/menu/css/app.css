@@ -3067,6 +3067,12 @@ select.entrada {
   line-height: 1.5;
 }
 
+.reserva__aviso a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .reserva--gestao .cartao {
   max-width: 520px;
   margin-top: 30px;

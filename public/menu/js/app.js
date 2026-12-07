@@ -1324,6 +1324,37 @@
     return titulo + grupos;
   }
 
+  /* --- Conta de cliente (Engine D-162) ---
+   * Com sessão no site (o cookie de aviso que o adaptador lê), os campos vazios da reserva vêm da
+   * conta: uma leitura só por visita, feita ao abrir a reserva. Sem o cookie, nenhuma chamada. Se a
+   * leitura falhar ou demorar, os campos ficam como estão. O que a pessoa já digitou nunca é trocado. */
+  var contaLida = false;
+
+  function telefoneDaConta(valor) {
+    var d = typeof valor === 'string' ? valor : '';
+    if (/^\d{11}$/.test(d)) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7);
+    if (/^\d{10}$/.test(d)) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6);
+    return d;
+  }
+
+  function preencherDaConta() {
+    if (contaLida || !RESERVAS.account.maybeSignedIn()) return;
+    contaLida = true;
+    RESERVAS.account.profile().then(function (conta) {
+      if (!conta) return;
+      var r = estado.reserva;
+      var daConta = { nome: conta.name, telefone: telefoneDaConta(conta.phone), email: conta.email };
+      Object.keys(daConta).forEach(function (campo) {
+        var valor = typeof daConta[campo] === 'string' ? daConta[campo] : '';
+        if (!valor) return;
+        var el = document.getElementById(campo);
+        if (String((el ? el.value : r[campo]) || '').trim()) return;
+        r[campo] = valor;
+        if (el && !el.disabled) el.value = valor;
+      });
+    });
+  }
+
   /* --- Tela 2: dados (com a mesa revista no alto) --- */
 
   function etapaDados() {
@@ -1379,6 +1410,9 @@
       '</div>' +
       (estado.reservas.createError
         ? '<p class="reserva__erro-global" role="alert">' + h(estado.reservas.createError) + '</p>' : '') +
+      /* O aviso de guarda de dados: só com a política nova no ar (customerRecordNotice, engine-config.js). */
+      (RESERVAS.customerRecordNotice
+        ? '<p class="reserva__aviso">A casa guarda o seu contato junto das reservas que você faz, para atender melhor quando você voltar. <a href="/politica-de-privacidade">Política de privacidade</a>.</p>' : '') +
       (estado.reservas.createPayload
         ? '<p class="reserva__aviso">A resposta é incerta. O link privado está no endereço desta página; guarde-o antes de recarregar. Tente novamente com os mesmos dados ou consulte o salão.</p>' : '') +
       pefixo(estado.reservas.saving ? 'Enviando…' :
@@ -2623,6 +2657,7 @@
   function ligarReserva(passo) {
     var form = $('#form-reserva');
     if (!form) return;
+    preencherDaConta();
     var r = estado.reserva;
     var rs = estado.reservas;
     if (passo === 'dados' && rs.createPayload) {
@@ -2743,7 +2778,13 @@
       rs.createError = '';
       var button = $('[type="submit"]', form);
       if (button) { button.disabled = true; button.textContent = 'Enviando…'; }
-      RESERVAS.create(rs.createPayload).then(function (record) {
+      /* Logado no site: a conta fica sabendo do token ANTES de a reserva ser criada (é o que a liga à
+       * conta). Sem o cookie de aviso isto não chama nada; com ele, espera pouco e nunca segura a
+       * reserva. O corpo da reserva não muda. */
+      var pedido = rs.createPayload;
+      RESERVAS.account.announce(rs.manageToken).then(function () {
+        return RESERVAS.create(pedido);
+      }).then(function (record) {
         if (!record || !record.id || (record.status !== 'pending' && record.status !== 'confirmed')) {
           throw new Error('A solicitação não foi concluída. Consulte o salão antes de tentar novamente.');
         }

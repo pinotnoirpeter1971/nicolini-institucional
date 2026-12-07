@@ -3,11 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { RestaurantsOrderError, type PublicOrderConfigData } from '../engine/sdk-0.9.0/index.js';
+import { RestaurantsOrderError, type PublicOrderConfigData } from '../engine/sdk-0.10.0/index.js';
 import { configDePedidos, enviarPedido } from '../engine/navegador';
 import { dinheiro } from '../engine/formato';
 import { casa } from '../data/casa';
 import { modulos } from '../menu-do-site';
+import { enderecoDaPolitica, politicaDeContasVale } from '../site';
+import { talvezLogado } from '../conta/aviso';
 import { Alerta, Arrow } from '../components/Icons';
 import { Migalhas } from '../ui/Migalhas';
 import { esvaziar, gravarObservacao, lerObservacao, substituir } from './armazem';
@@ -24,7 +26,15 @@ import { FRASE_DO_ESTIMADO } from './PainelDaSacola';
  * total estimado, aviso da casa, nome, WhatsApp e observação, e "Enviar pedido". Recusa
  * com motivo atualiza a sacola com as linhas da resposta e pede confirmação;
  * falha deixa a sacola como está e oferece falar com a loja.
+ *
+ * Conta de cliente (Engine D-162), só para quem está logado (o cookie de
+ * aviso, src/conta/aviso.ts): o nome e o WhatsApp vazios vêm da conta; antes de
+ * enviar, a conta é avisada do token do recibo (é o que liga o pedido a ela); e
+ * se a conta não tinha WhatsApp, o deste pedido fica guardado nela depois do
+ * envio, com o aviso ao lado do campo. Sem o cookie, nada disto roda: a sacola
+ * é a de sempre, sem chamada nova e sem baixar o código da conta.
  */
+const daConta = () => import('../engine/conta');
 
 type Mudancas = {
   porLinha: Record<string, string>;
@@ -44,6 +54,8 @@ export function PaginaDaSacola() {
   const [estado, setEstado] = useState<'parado' | 'enviando'>('parado');
   const [mudancas, setMudancas] = useState<Mudancas | null>(null);
   const [falha, setFalha] = useState<Falha | null>(null);
+  /* A conta desta sessão, quando há: só o que a sacola precisa saber dela. */
+  const [conta, setConta] = useState<{ semTelefone: boolean } | null>(null);
   const campoNome = useRef<HTMLInputElement>(null);
   const campoTelefone = useRef<HTMLInputElement>(null);
   const campoNota = useRef<HTMLTextAreaElement>(null);
@@ -55,6 +67,17 @@ export function PaginaDaSacola() {
     configDePedidos()
       .then((c) => vivo && setConfig(c))
       .catch(() => vivo && setConfig('erro'));
+    /* Logado: os campos vazios vêm da conta. Se a leitura falhar, a sacola segue como a de quem não tem conta. */
+    if (talvezLogado())
+      daConta()
+        .then((c) => c.lerConta(6000))
+        .then((dados) => {
+          if (!vivo || !dados) return;
+          setNome((atual) => atual || dados.name);
+          setTelefone((atual) => atual || (dados.phone ? mascararTelefone(dados.phone) : ''));
+          setConta({ semTelefone: !dados.phone });
+        })
+        .catch(() => {});
     return () => {
       vivo = false;
     };
@@ -126,7 +149,19 @@ export function PaginaDaSacola() {
     try {
       const assinatura = await assinaturaDoEnvio(itens, customerName, customerPhone, note, totalAntes);
       const { idempotencyKey, token } = tentativaPara(assinatura);
+      /* Logado: a conta fica sabendo do token ANTES do envio. Espera pouco e nunca segura o pedido:
+       * se falhar, ele sai do mesmo jeito, só não aparece em Minha conta. O corpo do pedido não muda. */
+      const logado = talvezLogado();
+      if (logado)
+        await daConta()
+          .then((c) => c.avisarEncomenda(token))
+          .catch(() => false);
       const recibo = await enviarPedido({ idempotencyKey, token, customerName, customerPhone, note, items: itens, expectedTotalCents: totalAntes });
+      /* A conta não tinha WhatsApp: fica com o deste pedido (o aviso está ao lado do campo). Não segura o recibo. */
+      if (logado && conta?.semTelefone)
+        void daConta()
+          .then((c) => c.corrigirConta({ phone: customerPhone }))
+          .catch(() => {});
       lembrarPedido({ numero: recibo.number, token, data: recibo.createdAt });
       esquecerTentativa();
       esvaziar();
@@ -369,6 +404,7 @@ export function PaginaDaSacola() {
                     <p className="campo__ajuda" id="pedido-telefone-ajuda">
                       A loja confirma o pedido e combina a retirada por este número.
                     </p>
+                    {conta?.semTelefone && <p className="campo__da-conta">Guardamos este número na sua conta para a próxima vez.</p>}
                     {erros.telefone && (
                       <p className="campo__erro" id="pedido-telefone-erro">
                         {erros.telefone}
@@ -401,15 +437,23 @@ export function PaginaDaSacola() {
                       </p>
                     )}
                   </div>
-                  <p className="resumo__privacidade">
-                    O nome, o WhatsApp e a observação vão só para a loja atender este pedido.
-                    {modulos.privacidade && (
-                      <>
-                        {' '}
-                        <Link href="/politica-de-privacidade">Política de privacidade</Link>.
-                      </>
-                    )}
-                  </p>
+                  {politicaDeContasVale ? (
+                    /* O aviso de guarda de dados, só com a política nova valendo (`politicaDeContasNoAr`, src/site.ts). */
+                    <p className="resumo__privacidade">
+                      O nome, o WhatsApp e a observação vão para a loja atender este pedido. A casa guarda o seu contato junto dos pedidos que você faz,
+                      para atender melhor quando você voltar. <Link href={enderecoDaPolitica}>Política de privacidade</Link>.
+                    </p>
+                  ) : (
+                    <p className="resumo__privacidade">
+                      O nome, o WhatsApp e a observação vão só para a loja atender este pedido.
+                      {modulos.privacidade && (
+                        <>
+                          {' '}
+                          <Link href="/politica-de-privacidade">Política de privacidade</Link>.
+                        </>
+                      )}
+                    </p>
+                  )}
                 </fieldset>
               )}
 

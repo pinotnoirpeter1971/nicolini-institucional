@@ -16,6 +16,7 @@
 import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
 import type {
+  AccountConfigData,
   BlogPageData,
   BlogPostData,
   BlogPostKind,
@@ -26,9 +27,11 @@ import type {
   PublicProductIndexEntry,
   PublicProductPageData,
   PublicMediaData,
-} from './sdk-0.9.0/index.js';
+} from './sdk-0.10.0/index.js';
 import {
+  RestaurantsAccountError,
   RestaurantsPublicError,
+  fetchAccountConfig,
   fetchBlogCategories,
   fetchBlogIndex,
   fetchBlogPage,
@@ -39,10 +42,10 @@ import {
   fetchPublicProductCategories,
   fetchPublicProductIndex,
   fetchPublicProducts,
-} from './sdk-0.9.0/index.js';
+} from './sdk-0.10.0/index.js';
 import { casaNoEngine, engineUrl, laboratorio } from '../site';
 
-export type Cenario = { vazio?: boolean };
+export type Cenario = { vazio?: boolean; conta?: 'desligada' | 'cadastro-fechado' | 'desafio' };
 type Simulado = typeof import('./simulado/servidor');
 
 const base = { apiBaseUrl: engineUrl, restaurantKey: casaNoEngine };
@@ -51,7 +54,7 @@ const base = { apiBaseUrl: engineUrl, restaurantKey: casaNoEngine };
 export async function cenarioDoLaboratorio(searchParams: Promise<Record<string, string | string[] | undefined>>): Promise<Cenario> {
   if (!laboratorio) return {};
   const { simular } = await searchParams;
-  return { vazio: simular === 'vazio' };
+  return { vazio: simular === 'vazio', conta: simular === 'desligada' || simular === 'cadastro-fechado' || simular === 'desafio' ? simular : undefined };
 }
 
 /* ── Produtos ─────────────────────────────────────────────────────────────── */
@@ -78,7 +81,8 @@ async function noEngine<T>(ler: () => Promise<T>): Promise<T> {
   try {
     return await ler();
   } catch (erro) {
-    if (!(erro instanceof RestaurantsPublicError && erro.status >= 400 && erro.status < 500)) falhaGuardada = { erro, ate: Date.now() + FALHA_GUARDADA_MS };
+    const resposta = (erro instanceof RestaurantsPublicError || erro instanceof RestaurantsAccountError) && erro.status >= 400 && erro.status < 500;
+    if (!resposta) falhaGuardada = { erro, ate: Date.now() + FALHA_GUARDADA_MS };
     throw erro;
   }
 }
@@ -403,4 +407,27 @@ export async function departamentosDaHome(): Promise<DepartamentoDaHome[] | null
   } catch {
     return null;
   }
+}
+
+/* ── Conta de cliente (Engine D-162) ──────────────────────────────────────── */
+
+/*
+ * Se a casa tem conta de cliente (o recurso Clientes ligado no Engine), se
+ * aceita cadastros e os limites. `null`: a casa não tem o recurso, e o site
+ * mostra o ícone travado e responde 404 em /conta…, sem deploy. É a única
+ * leitura da conta que o servidor do site faz (o resto é do navegador, por
+ * /conta-api): guardada por 60 s e dividida por todas as páginas, como o
+ * índice do Blog; o `null` também é guardado. No build sem o Engine, vale
+ * como desligada e a revalidação corrige.
+ */
+const contaGuardada = unstable_cache(
+  () => noEngine(() => fetchAccountConfig({ accountBaseUrl: `${engineUrl}/api/v1/public/restaurants/${encodeURIComponent(casaNoEngine)}/account`, signal: sinal() })),
+  ['conta-config', ...chaveDoCache],
+  { revalidate: GUARDA_S },
+);
+
+export async function configDeContas(cenario?: Cenario): Promise<AccountConfigData | null> {
+  const s = await simulado();
+  if (s) return s.fetchAccountConfig(cenario);
+  return noBuildSemEngine(contaGuardada);
 }

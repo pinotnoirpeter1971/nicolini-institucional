@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { PublicProductCardData, PublicProductCategoryData, PublicProductData, PublicProductOriginData, PublicProductSubcategoryData } from '../engine/sdk-0.9.0/index.js';
+import type { PublicProductCardData, PublicProductCategoryData, PublicProductData, PublicProductOriginData, PublicProductSubcategoryData } from '../engine/sdk-0.10.0/index.js';
 import { gramas } from '../engine/formato';
 import { setores } from '../data/casa';
 import { modulos } from '../menu-do-site';

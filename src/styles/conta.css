@@ -1,0 +1,672 @@
+/* Conta de cliente: entrar, criar, recuperar e Minha conta. Área nova (07/12/2026), no desenho da sacola
+ * (mesmos campos, botões e avisos); a ordem de importação está em app/layout.tsx. */
+
+/* O ícone do header, quando a conta está ligada: link como a sacola, com um ponto quando há sessão. */
+a.cabecalho__conta:hover {
+  color: var(--marca);
+}
+
+.cabecalho__conta.is-logado::after {
+  position: absolute;
+  top: 9px;
+  right: 8px;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--white);
+  border-radius: 50%;
+  background: var(--marca);
+  content: '';
+}
+
+.conta {
+  padding-bottom: clamp(72px, 8vw, 120px);
+}
+
+/* Entrar, criar e recuperar: o título à esquerda, o formulário no painel branco à direita. */
+.conta__grade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 480px);
+  align-items: start;
+  gap: clamp(32px, 6vw, 96px);
+  padding-top: clamp(28px, 4vw, 48px);
+}
+
+.conta__cabeca h1,
+.conta__topo h1 {
+  font-size: clamp(2.8rem, 5.6vw, 5rem);
+  overflow-wrap: anywhere;
+}
+
+.conta__cabeca .migalhas,
+.conta__topo .migalhas {
+  margin-bottom: clamp(20px, 3vw, 36px);
+}
+
+.conta__pontos {
+  max-width: 46ch;
+  margin: clamp(28px, 4vw, 52px) 0 0;
+  padding: 0;
+  border-top: 1px solid var(--ink);
+  list-style: none;
+}
+
+.conta__pontos li {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.conta__painel,
+.conta__secao {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: clamp(22px, 2.6vw, 36px);
+  background: var(--white);
+}
+
+.conta__form {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.conta__titulo {
+  font-size: 1.75rem;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.conta__texto {
+  color: var(--ink-soft);
+  font-size: 0.94rem;
+  line-height: 1.6;
+}
+
+.conta__texto b {
+  font-weight: 600;
+}
+
+.conta__campos {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.conta__enviar {
+  min-height: 56px;
+  font-size: 1rem;
+}
+
+.conta__depois {
+  display: grid;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.conta__depois a,
+.conta__termos a,
+.conta__nota a,
+.conta__inline {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.conta__depois a:hover,
+.conta__termos a:hover,
+.conta__nota a:hover,
+.conta__inline:hover:not(:disabled) {
+  color: var(--marca);
+}
+
+.conta__inline {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+}
+
+.conta__inline:disabled {
+  color: var(--muted);
+  text-decoration: none;
+  cursor: default;
+}
+
+.conta__contagem {
+  font-variant-numeric: tabular-nums;
+}
+
+.conta__junto {
+  white-space: nowrap;
+}
+
+/* O campo com foco não fica atrás do header preso no topo. */
+.conta .campo input {
+  scroll-margin-top: calc(var(--header-h) + 56px);
+}
+
+.conta .aviso .link {
+  justify-self: start;
+}
+
+.conta__termos,
+.conta__nota {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+/* A caixa do aviso existe sempre (role="alert"); vazia, não ocupa lugar. */
+.conta__recusa {
+  outline: none;
+}
+
+.conta__recusa:empty {
+  display: none;
+}
+
+.conta__recusa .aviso {
+  background: #fbf1ee;
+}
+
+.conta__feito {
+  padding: 10px 14px;
+  border-left: 2px solid #3f7a4f;
+  background: #eef3ee;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.conta__marcar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.conta__marcar input {
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+  accent-color: var(--marca);
+}
+
+.conta__marcar small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.conta__desafio {
+  display: grid;
+  gap: 6px;
+  min-height: 65px;
+}
+
+/* A senha, com "Mostrar" dentro do campo. */
+.campo__senha {
+  position: relative;
+}
+
+.campo__senha input {
+  padding-right: 88px;
+}
+
+.campo__olho {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  min-width: 78px;
+  padding: 0 12px;
+  border: 0;
+  color: var(--muted);
+  background: transparent;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.campo__olho:hover {
+  color: var(--ink);
+}
+
+.campo__olho:focus-visible {
+  outline-offset: -3px;
+}
+
+/* O código: números grandes e espaçados, para conferir com o e-mail. */
+.campo--codigo input {
+  padding: 14px 12px;
+  font-family: var(--serif);
+  font-size: clamp(1.5rem, 6vw, 1.9rem);
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: 0.24em;
+  text-align: center;
+}
+
+/* Minha conta. */
+.conta__topo {
+  padding: clamp(28px, 4vw, 48px) 0 clamp(24px, 3vw, 40px);
+}
+
+.conta__topo-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px 32px;
+}
+
+.conta__sair {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  padding-bottom: 10px;
+}
+
+.conta__sair p {
+  max-width: 32ch;
+  color: var(--marca);
+  font-size: 0.84rem;
+  text-align: right;
+}
+
+.conta__sair p:empty {
+  display: none;
+}
+
+.conta__abrindo {
+  color: var(--muted);
+}
+
+.conta__falha {
+  max-width: 560px;
+}
+
+.conta__adeus {
+  font-size: clamp(2.4rem, 4.4vw, 3.6rem);
+  outline: none;
+}
+
+.conta__duas {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(340px, 0.75fr);
+  align-items: start;
+  gap: clamp(32px, 5vw, 80px);
+}
+
+.conta__historico {
+  display: grid;
+  gap: clamp(40px, 5vw, 64px);
+  min-width: 0;
+}
+
+.conta__historico > section {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.conta__historico .conta__titulo {
+  font-size: clamp(1.9rem, 2.6vw, 2.4rem);
+}
+
+.conta__lado {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.conta__lista {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--ink);
+  list-style: none;
+}
+
+.conta__vazio {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: 22px 0;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.conta__vazio p {
+  max-width: 52ch;
+}
+
+.conta__vazio b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.conta__vazio .link {
+  color: var(--ink);
+}
+
+.conta__mais {
+  justify-self: start;
+}
+
+.conta__mais svg {
+  transform: rotate(90deg);
+}
+
+.encomenda,
+.reserva {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.encomenda__cabeca {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.encomenda__numero,
+.reserva__quando {
+  font-family: var(--serif);
+  font-size: 1.3rem;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.reserva__quando::first-letter {
+  text-transform: uppercase;
+}
+
+.encomenda__quando {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.encomenda__valor {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  text-align: right;
+}
+
+.encomenda__valor .recibo__situacao {
+  font-size: 0.84rem;
+}
+
+.encomenda__valor small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.encomenda__valor b {
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.recibo__situacao--cancelled span {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+}
+
+.encomenda__itens {
+  margin-top: 12px;
+}
+
+.encomenda__itens summary {
+  display: inline-block;
+  color: var(--ink);
+  font-size: 0.86rem;
+  font-weight: 550;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.encomenda__itens summary::-webkit-details-marker {
+  display: none;
+}
+
+.encomenda__itens summary:hover {
+  color: var(--marca);
+}
+
+.encomenda__itens ul {
+  margin: 12px 0 0;
+  padding: 4px 16px;
+  background: var(--white);
+  list-style: none;
+}
+
+.encomenda__itens li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+}
+
+.encomenda__itens li + li {
+  border-top: 1px solid var(--line);
+}
+
+.encomenda__itens li > div {
+  display: grid;
+  gap: 2px;
+}
+
+.encomenda__itens li > b {
+  font-family: var(--serif);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.reserva {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+}
+
+.reserva__data {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 0;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  line-height: 1;
+}
+
+.reserva__data b {
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  font-weight: 500;
+}
+
+.reserva__data span {
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.reserva--por-vir .reserva__data {
+  border-color: var(--marca);
+  color: var(--marca);
+}
+
+.reserva__situacao {
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-align: right;
+}
+
+.reserva__situacao--confirmed,
+.reserva__situacao--seated {
+  color: #3f7a4f;
+}
+
+.reserva__situacao--pending {
+  color: #8a6420;
+}
+
+/* As seções do lado: dados, novidades, senha, seus dados na casa. */
+.conta__fixo {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.conta__fixo dt {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.conta__fixo dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.conta__secao > .link {
+  justify-self: start;
+}
+
+.conta__opcoes {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+
+.link.conta__perigo {
+  color: var(--marca);
+}
+
+.conta__botoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 22px;
+  font-size: 0.9rem;
+}
+
+.conta__confirmar {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.conta__confirmar .aviso ul {
+  display: grid;
+  gap: 4px;
+}
+
+/* Na sacola: o aviso de que o número vai ficar na conta. */
+.campo__da-conta {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+}
+
+/* Textos legais em rascunho (só no laboratório). */
+.rascunho {
+  margin-bottom: clamp(20px, 3vw, 32px);
+  padding: 12px 16px;
+  border: 1px dashed var(--marca);
+  color: var(--marca-deep);
+  background: #fbf1ee;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.a-confirmar {
+  padding: 1px 4px;
+  color: var(--marca-deep);
+  background: #fbe9c8;
+  font-size: 0.92em;
+}
+
+.texto-legal__corpo ul {
+  display: grid;
+  gap: 0.5em;
+  margin: 0.8em 0 0;
+  padding-left: 1.2em;
+}
+
+.texto-legal__corpo p + p {
+  margin-top: 0.9em;
+}
+
+@media (max-width: 900px) {
+  .conta__grade,
+  .conta__duas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .conta__pontos {
+    display: none;
+  }
+
+  .conta__grade {
+    gap: 24px;
+  }
+}
+
+@media (max-width: 760px) {
+  .conta__painel,
+  .conta__secao {
+    margin-inline: calc(var(--gutter) * -1);
+    padding: 24px var(--gutter);
+  }
+
+  .encomenda__cabeca {
+    flex-direction: column;
+  }
+
+  .encomenda__valor {
+    justify-items: start;
+    text-align: left;
+  }
+
+  .reserva {
+    grid-template-columns: 52px minmax(0, 1fr);
+  }
+
+  .reserva__situacao {
+    grid-column: 2;
+    text-align: left;
+  }
+
+  .conta__sair {
+    justify-items: start;
+    padding-bottom: 0;
+  }
+
+  .conta__sair p {
+    text-align: left;
+  }
+}

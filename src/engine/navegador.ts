@@ -17,7 +17,7 @@ import type {
   PublicOrderReceiptData,
   PublicProductCardData,
   PublicProductPageData,
-} from './sdk-0.9.0/index.js';
+} from './sdk-0.10.0/index.js';
 import {
   createPublicOrder,
   fetchBlogPosts,
@@ -25,7 +25,7 @@ import {
   fetchPublicProducts,
   fetchPublicProductsByIds,
   lookupPublicOrder,
-} from './sdk-0.9.0/index.js';
+} from './sdk-0.10.0/index.js';
 import { casaNoEngine, engineUrl } from '../site';
 
 type Simulado = typeof import('./simulado/navegador');

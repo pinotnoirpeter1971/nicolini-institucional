@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { categoriasDeProdutos, indiceDoBlog } from '../engine/fonte';
+import { categoriasDeProdutos, configDeContas, indiceDoBlog } from '../engine/fonte';
 import { bandeiraDoPais, modulos, type DepartamentoDoMenu } from '../menu-do-site';
 import { casa } from '../data/casa';
 import { laboratorio } from '../site';
@@ -61,15 +61,31 @@ async function blogNoAr(): Promise<boolean> {
   }
 }
 
+/*
+ * A conta no header só com o recurso Clientes ligado no Engine para a casa:
+ * desligado, /conta… dá 404 e o ícone continua travado, como sempre foi. A
+ * leitura é a mesma das telas da conta, guardada por 60 s e dividida por todas
+ * as páginas; Engine fora, o ícone fica travado e a revalidação corrige.
+ */
+async function contaNoAr(): Promise<boolean> {
+  if (!modulos.conta) return false;
+  try {
+    return Boolean(await configDeContas());
+  } catch (erro) {
+    console.error('Header: conta de cliente indisponível', erro);
+    return false;
+  }
+}
+
 export async function Moldura({ tema, children }: { tema?: 'bistro' | 'rustichella'; children: ReactNode }) {
-  const [categorias, comBlog] = await Promise.all([categoriasDoHeader(), blogNoAr()]);
+  const [categorias, comBlog, comConta] = await Promise.all([categoriasDoHeader(), blogNoAr(), contaNoAr()]);
   return (
     <div className={tema ? `tema tema--${tema}` : undefined}>
       <a className="pular-para-o-conteudo" href="#topo">
         Pular para o conteúdo
       </a>
       {/* O header traz a tarja preta, quando ligada (src/menu-do-site.ts, `faixa`). */}
-      <Cabecalho categorias={categorias} comBlog={comBlog} />
+      <Cabecalho categorias={categorias} comBlog={comBlog} comConta={comConta} />
       <main id="topo">{children}</main>
       <Rodape comBlog={comBlog} />
       {/*

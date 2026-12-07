@@ -37,6 +37,38 @@ export const casaNoEngine = process.env.NEXT_PUBLIC_ENGINE_CASA || 'nicolini';
  * `false` já na compilação, e o código simulado nem entra no pacote. */
 export const laboratorio = process.env.NODE_ENV === 'development';
 
+/*
+ * Conta de cliente (Engine D-162): a chave da política. É O PASSO DE PEDRO.
+ *
+ * `politicaDeContasNoAr` fica `false` até Pedro aprovar a política de
+ * privacidade nova e os termos de uso da conta (rascunhos em src/legal/).
+ * Enquanto `false`, no build de produção:
+ * - ninguém cria conta pelo site (/conta/criar diz "em breve"; entrar, recuperar
+ *   a senha e Minha conta seguem valendo para quem já tem conta);
+ * - a sacola e a reserva não mostram o aviso novo de guarda de dados;
+ * - /politica-de-privacidade continua a de hoje; /termos-de-uso e o rascunho
+ *   da política respondem 404.
+ * Ao trocar para `true` (com o texto aprovado): a política nova entra em
+ * /politica-de-privacidade, os termos em /termos-de-uso, o cadastro abre e o
+ * aviso aparece. Troque junto `versaoDosTermos` (a data do texto aprovado) e
+ * `customerRecordNotice` em public/menu/js/engine-config.js (o /menu é um app
+ * estático e não lê este arquivo; o next.config.ts derruba o build se os dois
+ * ficarem diferentes).
+ *
+ * No laboratório (`next dev`) vale como ligada, para ver tudo: quem decide o
+ * que aparece é `politicaDeContasVale`.
+ */
+export const politicaDeContasNoAr: boolean = false;
+export const politicaDeContasVale = politicaDeContasNoAr || laboratorio;
+
+/* Onde está a política que fala da conta: a publicada ou, enquanto a chave está
+ * `false`, o rascunho (que só existe no laboratório). */
+export const enderecoDaPolitica = politicaDeContasNoAr ? '/politica-de-privacidade' : '/politica-de-privacidade/rascunho';
+
+/* A versão dos termos e da política que o cadastro registra como aceita
+ * (letras, números, ponto, hífen e sublinhado; até 40). Muda quando o texto muda. */
+export const versaoDosTermos = 'rascunho-2026-12-07';
+
 /* As páginas fixas do site, na ordem do sitemap. Os módulos (blog, produtos)
  * entram depois, pelos índices do Engine. */
 export const paginasFixas = ['/', '/a-loja', '/bistro', '/rustichella'] as const;

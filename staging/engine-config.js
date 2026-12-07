@@ -7,5 +7,7 @@ window.CAPILANO_ENGINE = Object.freeze({
   apiBaseUrl: 'http://127.0.0.1:3200',
   publicApiBaseUrl: '/menu-engine',
   reservationApiBaseUrl: 'http://127.0.0.1:3200',
-  restaurantKey: window.location.hostname === 'localhost' ? 'nicolini-copia' : 'bistro-teste'
+  restaurantKey: window.location.hostname === 'localhost' ? 'nicolini-copia' : 'bistro-teste',
+  // No menu de teste o aviso de guarda de dados aparece, como no laboratório do site.
+  customerRecordNotice: true
 });

@@ -47,6 +47,14 @@ export function dataPorExtenso(data: string) {
   return `${d} de ${meses[m - 1]} de ${a}`;
 }
 
+const diasDaSemana = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+
+/** "sexta-feira", de uma data de calendário (AAAA-MM-DD). */
+export function diaDaSemana(data: string) {
+  const { a, m, d } = partes(data);
+  return diasDaSemana[new Date(Date.UTC(a, m - 1, d)).getUTCDay()];
+}
+
 /** "8 a 10 de outubro de 2026", "30 de outubro a 2 de novembro de 2026" ou só o dia. */
 export function periodo(inicio: string, fim: string | null) {
   if (!fim || fim === inicio) return dataPorExtenso(inicio);

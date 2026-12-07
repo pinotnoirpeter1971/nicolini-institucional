@@ -30,7 +30,7 @@ const { assinaturaDoEnvio } = await carregar('src/sacola/envio.ts');
 const { tentativaPara } = await carregar('src/sacola/aparelho.ts');
 const { aplicarRecusa } = await carregar('src/sacola/recusa.ts');
 const { telefoneValido, mascararTelefone } = await carregar('src/sacola/telefone.ts');
-const { RestaurantsOrderError } = await carregar('src/engine/sdk-0.9.0/index.js');
+const { RestaurantsOrderError } = await carregar('src/engine/sdk-0.10.0/index.js');
 
 let falhas = 0;
 const conferir = (nome, ok, detalhe = '') => {

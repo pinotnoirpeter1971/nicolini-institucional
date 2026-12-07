@@ -87,9 +87,79 @@
     }
   }
 
+  /* --- Conta de cliente (Engine D-162) -------------------------------------
+   * Quem está logado no site reserva com os dados da conta, e a reserva aparece
+   * em Minha conta. O site grava um cookie de aviso legível (conta-<casa>=1)
+   * junto do cookie da sessão, que é HttpOnly. SEM o aviso, nada aqui chama a
+   * rede: quem não tem conta reserva exatamente como sempre.
+   *
+   * A conta não fala direto com o Engine: chama /conta-api/<ação> no próprio
+   * domínio (o site repassa, next.config.ts), com o cookie da sessão
+   * (credentials same-origin) e o cabeçalho X-Conta. Nada daqui lança nem segura
+   * a reserva: a espera é curta, e qualquer falha vale como "sem conta". */
+  var ACCOUNT_BASE = '/conta-api';
+  var ACCOUNT_TIMEOUT_MS = 2500;
+
+  function accountMaybeSignedIn() {
+    if (!restaurantKey) return false;
+    var name = 'conta-' + restaurantKey + '=';
+    return String(document.cookie || '').split(';').some(function (part) {
+      var item = part.trim();
+      return item.indexOf(name) === 0 && item.slice(name.length) === '1';
+    });
+  }
+
+  function accountCall(action, body) {
+    if (!accountMaybeSignedIn()) return Promise.resolve(null);
+    var controller = new AbortController();
+    var timer = window.setTimeout(function () { controller.abort(); }, ACCOUNT_TIMEOUT_MS);
+    var headers = { Accept: 'application/json', 'X-Conta': '1' };
+    if (body) headers['Content-Type'] = 'application/json';
+    function done(data) {
+      window.clearTimeout(timer);
+      return data;
+    }
+    try {
+      return fetch(ACCOUNT_BASE + '/' + action, {
+        method: body ? 'POST' : 'GET',
+        cache: 'no-store',
+        credentials: 'same-origin',
+        referrerPolicy: 'no-referrer',
+        headers: headers,
+        body: body ? JSON.stringify(body) : undefined,
+        signal: controller.signal
+      }).then(function (response) {
+        return response.ok ? response.json() : null;
+      }).then(function (payload) {
+        /* Resposta aceita sem conteúdo (o aviso do token) vale como um objeto vazio. */
+        return done(payload && typeof payload === 'object' && 'data' in payload ? payload.data || {} : null);
+      }).catch(function () {
+        return done(null);
+      });
+    } catch (_) {
+      return Promise.resolve(done(null));
+    }
+  }
+
+  var account = Object.freeze({
+    maybeSignedIn: accountMaybeSignedIn,
+    /* Os dados da conta ({ name, email, phone }), ou null (sem sessão, falha ou demora). */
+    profile: function () {
+      return accountCall('me').then(function (data) { return data && data.account ? data.account : null; });
+    },
+    /* Avisa a conta do token de gerenciar, ANTES de criar a reserva: é o que liga a reserva à conta.
+     * Devolve se o aviso foi aceito; a reserva segue de qualquer jeito. */
+    announce: function (manageToken) {
+      return accountCall('intents', { kind: 'reservation', token: manageToken }).then(function (data) { return !!data; });
+    }
+  });
+
   window.BISTRO_RESERVATIONS = Object.freeze({
     randomIdempotencyKey: randomIdempotencyKey,
     randomManageToken: randomManageToken,
+    account: account,
+    /* O aviso de guarda de dados na reserva só aparece com a política nova no ar (engine-config.js). */
+    customerRecordNotice: config.customerRecordNotice === true,
     config: function () { return request('/config'); },
     availability: function (date, partySize) {
       return request('/availability?date=' + encodeURIComponent(date) + '&partySize=' + encodeURIComponent(partySize));

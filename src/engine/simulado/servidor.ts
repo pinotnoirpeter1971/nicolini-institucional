@@ -1,18 +1,19 @@
 /*
  * LABORATÓRIO: as leituras de Produtos do SDK, respondidas com os dados
  * simulados. Mesmos nomes, mesmas entradas e mesmas saídas das funções do SDK
- * (src/engine/sdk-0.9.0), inclusive o 404 como `RestaurantsPublicError`.
+ * (src/engine/sdk-0.10.0), inclusive o 404 como `RestaurantsPublicError`.
  * O `cenario` é só do laboratório (`?simular=vazio`): o SDK não tem.
  */
 import {
   RestaurantsPublicError,
+  type AccountConfigData,
   type PublicProductCardData,
   type PublicProductData,
   type PublicProductPageData,
-} from '../sdk-0.9.0/index.js';
+} from '../sdk-0.10.0/index.js';
 import { categoriasDeProdutos, departamentoDoProduto, produtos, slugDaOrigem, subcategoriasDeProdutos } from './dados';
 
-export type Cenario = { vazio?: boolean };
+export type Cenario = { vazio?: boolean; conta?: 'desligada' | 'cadastro-fechado' | 'desafio' };
 type Base = { apiBaseUrl: string; restaurantKey: string; signal?: AbortSignal };
 
 /* O cursor do laboratório é só a posição; o do Engine é opaco. */
@@ -93,4 +94,21 @@ export async function departamentosDaHome() {
     { slug: 'charcutaria', name: 'Charcutaria', photo: null },
     { slug: 'massas', name: 'Massas', photo: null },
   ];
+}
+
+/* ── Conta de cliente (Engine D-162) ──────────────────────────────────────── */
+
+/*
+ * No laboratório a casa tem conta de cliente e aceita cadastros. `?simular=`
+ * nas telas da conta mostra os outros estados: `desligada` (o recurso
+ * desligado no Engine: 404), `cadastro-fechado` e `desafio` (o desafio contra
+ * robô, com a chave pública de teste da Cloudflare, que sempre passa).
+ */
+export async function fetchAccountConfig(cenario: Cenario = {}): Promise<AccountConfigData | null> {
+  if (cenario.conta === 'desligada') return null;
+  return {
+    signupOpen: cenario.conta !== 'cadastro-fechado',
+    captchaSiteKey: cenario.conta === 'desafio' ? '1x00000000000000000000AA' : null,
+    limits: { passwordMin: 8, passwordMax: 128, codeDigits: 8, resendSeconds: 60 },
+  };
 }

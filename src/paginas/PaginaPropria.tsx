@@ -1,4 +1,4 @@
-import type { BlogPageData } from '../engine/sdk-0.9.0/index.js';
+import type { BlogPageData } from '../engine/sdk-0.10.0/index.js';
 import { WhatsappGlyph } from '../components/Icons';
 import { Blocos } from '../ui/Blocos';
 import { Foto } from '../ui/Foto';
