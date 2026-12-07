@@ -13,15 +13,26 @@ escopo: pagamento, endereço, CPF, cartão, entrega, login com Google, campanhas
   dados simulados e, nos testes, com o Engine de mentira. O teste de ponta a
   ponta contra um Engine de verdade (staging) e com e-mail de verdade **não foi
   feito nesta trilha**: é da coordenação da entrega.
-- **Mudança sensível** (login, sessão, dados pessoais; PLANO §8): antes de ir ao
-  ar, vale a revisão de contexto limpo do `CLAUDE.md` de Developments.
+- **Mudança sensível** (login, sessão, dados pessoais; PLANO §8): a revisão de
+  contexto limpo foi feita (`Capilano Suite/plans/engine-clientes/REVISAO-CONTAS.md`)
+  e as correções da parte do site estão nesta branch. O que ficou de fora está
+  em "Visto e não resolvido".
 
 ### Duas chaves, uma de cada dono
 
 | Chave | Onde | O que faz |
 | --- | --- | --- |
 | Recurso **Clientes** da casa | Engine (painel), sem deploy do site | Desligado (hoje): o ícone de conta do header fica travado como sempre e `/conta…` responde 404. Ligado: o ícone vira link e as telas aparecem em até 60 s |
-| `politicaDeContasNoAr` | `src/site.ts`, **passo de Pedro**, com deploy | `false` (hoje): ninguém cria conta pelo site (`/conta/criar` diz "em breve"; entrar, recuperar a senha e Minha conta valem para quem já tem conta), sacola e reserva não mostram o aviso de guarda de dados, `/politica-de-privacidade` é a de hoje, `/termos-de-uso` e o rascunho da política respondem 404 |
+| `politicaDeContasNoAr` | `src/site.ts`, **passo de Pedro**, com deploy | `false` (hoje): ninguém cria conta pelo site (`/conta/criar` diz "em breve" e o site **não repassa** `signup` nem `signup-confirm`: um pedido direto a `/conta-api/signup` é 404 do site, mesmo com o cadastro aberto no Engine; entrar, recuperar a senha e Minha conta valem para quem já tem conta), sacola e reserva não mostram o aviso de guarda de dados de quem compra sem conta, `/politica-de-privacidade` é a de hoje, `/termos-de-uso` e o rascunho da política respondem 404 |
+
+**A ordem das chaves manuais.** Primeiro `politicaDeContasNoAr` no site (com
+deploy, os quatro passos abaixo). Só depois, no Engine: abrir o cadastro
+(`signupOpen`) e ligar o registro de quem compra sem conta (`guest_registry`).
+Se `guest_registry` ligar antes, a casa passa a guardar o contato de quem
+compra sem conta enquanto a sacola e a reserva ainda dizem que os dados "vão só
+para a loja atender este pedido": o site prometeria menos do que a casa guarda.
+Se `signupOpen` abrir antes, nada acontece no site (o repasse do cadastro está
+fechado), mas não há motivo para abrir.
 
 Para ligar `politicaDeContasNoAr` (depois de Pedro e a casa aprovarem os textos
 de `src/legal/`), mude **no mesmo commit**:
@@ -40,9 +51,19 @@ O `next.config.ts` derruba o build se 1 e 3 ficarem diferentes, se sobrar
 **Pontos em aberto nos rascunhos** (marcados `[A confirmar: …]` na tela, com a
 tarja "RASCUNHO"): por quanto tempo a casa guarda o registro de quem compra ou
 reserva sem conta (aparece duas vezes na política), o nome do serviço que envia
-os e-mails, se o desafio contra robô (Cloudflare Turnstile) fica ligado, a
-idade mínima e a data da versão (política e termos).
+os e-mails, a idade mínima e a data da versão (política e termos). O desafio
+contra robô deixou de ser ponto em aberto: o Engine o exige em produção, e o
+rascunho afirma que as três telas (criar, entrar, recuperar) o mostram.
 A política que está no ar hoje não foi tocada.
+
+**O rascunho tem de bater com o código.** Hoje ele diz, e o código faz: o
+desafio contra robô em criar conta, entrar e recuperar a senha; cinco e-mails
+da conta (código do cadastro, código da senha, senha trocada, tentativa de
+cadastro com e-mail que já tem conta, conta apagada); o WhatsApp fora do
+cadastro (entra em Minha conta, ou fica guardado na conta na primeira encomenda
+enviada logado); a conferência de senha vazada (só os 5 primeiros caracteres do
+SHA-1 vão ao Have I Been Pwned; se ele não responde, a senha passa). Mudou um
+desses no Engine ou nas telas, mude o texto.
 
 ### Rotas
 
@@ -50,7 +71,7 @@ A política que está no ar hoje não foi tocada.
 | --- | --- |
 | `/conta` | Minha conta. Sem sessão, leva a `/conta/entrar` |
 | `/conta/entrar` | E-mail e senha. A recusa nunca diz se o e-mail tem conta |
-| `/conta/criar` | Nome, e-mail, senha, WhatsApp (opcional), novidades (**desmarcado**), depois o código de 8 dígitos do e-mail |
+| `/conta/criar` | Nome, e-mail, senha, novidades (**desmarcado**) e o aceite dos termos, depois o código de 8 dígitos do e-mail. O cadastro **não pede WhatsApp** (o contrato do Engine nem aceita): ele entra em Minha conta ou na primeira encomenda enviada logado |
 | `/conta/recuperar` | E-mail, depois código e senha nova. A resposta é a mesma com ou sem conta |
 | `/termos-de-uso` | Termos da conta. Enquanto a chave da política for `false`: 404 em produção, rascunho com tarja no laboratório |
 | `/politica-de-privacidade/rascunho` | A política nova. Só no laboratório; em produção, sempre 404 (com a chave ligada ela passa a ser `/politica-de-privacidade`) |
@@ -60,7 +81,19 @@ As quatro telas são guardadas por 60 s (`revalidate = 60`), sem função por
 visita: o servidor só lê se a casa tem conta (`configDeContas` em
 `src/engine/fonte.ts`, uma leitura guardada e dividida com o header; o "não
 tem" também fica guardado). Tudo o que é da pessoa é lido pelo navegador. Ficam
-fora do `sitemap.xml`, com `noindex` e `Referrer-Policy: no-referrer`.
+fora do `sitemap.xml`, com `noindex`, `Referrer-Policy: no-referrer` e, em
+build de produção, `Content-Security-Policy: frame-ancestors 'none'` (nenhum
+quadro as embute, nem o painel; a regra de `/conta/:caminho*` e de
+`/conta-api/:caminho*` vence a comum, que libera o painel). Não há `script-src`
+(ver "Visto e não resolvido").
+
+**A leitura da configuração não derruba nada.** Ela roda em toda página (a
+`Moldura`), então tem disjuntor próprio, separado do de produtos e blog
+(`disjuntor()` em `src/engine/fonte.ts`): o Engine falhando só em
+`/account/config` não barra as outras leituras. E `configDeContas` nunca lança:
+sem cópia guardada, a falha vale como conta desligada (ícone travado, `/conta…`
+404) pelos 15 s do disjuntor, sem nova chamada, e volta sozinha; com cópia
+guardada, segue valendo a última resposta boa.
 
 ### O repasse `/conta-api` e os cookies
 
@@ -71,7 +104,10 @@ fora do `sitemap.xml`, com `noindex` e `Referrer-Policy: no-referrer`.
   `signup-confirm`, `code-resend`, `login`, `logout`, `password-forgot`,
   `password-reset`, `password-change`, `me`, `history`, `intents`, `export`,
   `delete`); qualquer outro endereço em `/conta-api` é 404 do site e não chega
-  ao Engine. Mudou a lista no Engine, mude aqui, em `staging/serve.mjs` e nos
+  ao Engine. **Sem a política nova valendo, passam 12:** `signup` e
+  `signup-confirm` saem do repasse (`acoesRepassadas`, pela mesma chave da tela
+  de criar conta, `politicaDeContasVale`: `politicaDeContasNoAr` ou o
+  `next dev`). Mudou a lista no Engine, mude aqui, em `staging/serve.mjs` e nos
   dois testes.
 - **Sessão:** cookie `HttpOnly` que o Engine grava pela resposta repassada
   (`__Host-conta-<casa>` em produção); o script do site não lê. O pedido de
@@ -81,8 +117,17 @@ fora do `sitemap.xml`, com `noindex` e `Referrer-Policy: no-referrer`.
   sessão. É a única coisa que o header, a sacola e o `/menu` olham
   (`src/conta/aviso.ts`). **Quem não tem o aviso não gera nenhuma chamada a
   `/conta-api`** fora das telas de conta, nem baixa o código da conta (a sacola
-  importa `src/engine/conta.ts` sob demanda). Se o Engine responde que não há
-  sessão, o site apaga o aviso.
+  importa `src/engine/conta.ts` sob demanda). O aviso deixa de valer em dois
+  casos: o Engine responde que não há sessão (401, e ele mesmo apaga o cookie na
+  resposta), ou responde 404 porque a casa não tem mais a conta (o recurso foi
+  desligado). No 404 o Engine não apaga nada e o cookie dura até um ano, então
+  quem apaga é o site: `lerConta` devolve `null` e chama `esquecerAviso`
+  (`forgetAccountHint` do SDK), as seções de Minha conta fazem o mesmo em
+  qualquer ação, e o `/menu` apaga no `reservations-adapter.js` (só com a
+  resposta JSON do Engine; o 404 em HTML do próprio site, que é o do laboratório
+  com a conta simulada, não mexe no aviso). Assim `/conta` leva a
+  `/conta/entrar` em vez de ficar em "Não foi possível abrir a sua conta", e a
+  sacola e o menu param de perguntar a cada visita.
 - **O que o site guarda no navegador:** nada da conta em `localStorage`. Em
   `sessionStorage`, só a marca `nicolini:conta:codigo` (qual fluxo, quando o
   código foi pedido e até quando vale), para a etapa do código reabrir se o
@@ -98,7 +143,13 @@ fora do `sitemap.xml`, com `noindex` e `Referrer-Policy: no-referrer`.
   `captchaSiteKey` (`src/conta/Desafio.tsx`); sem a chave, nenhum script de fora.
   Com a chave, aparece em criar conta, em entrar e em recuperar a senha (o
   Engine confere nos três), e a resposta vale uma vez: depois de cada envio
-  recusado a tela pede outra.
+  recusado a tela pede outra. Se o script não vem, vem sem `window.turnstile`
+  (bloqueador) ou a verificação dá erro, a tela diz "Não foi possível carregar
+  a verificação contra robôs" com "Tentar de novo" (baixa o script outra vez).
+  Em produção o Engine exige as duas chaves do Turnstile para abrir o cadastro:
+  sem elas, `signupOpen` chega `false` ao site (a tela de criar conta diz que o
+  cadastro está fechado) e quem já tem conta entra e recupera a senha sem o
+  desafio. Fora da produção (laboratório, staging) o desafio é opcional.
 
 ### Onde está cada coisa
 
@@ -117,7 +168,11 @@ fora do `sitemap.xml`, com `noindex` e `Referrer-Policy: no-referrer`.
 reservas feitas **logado** (a de antes da conta não entra), novidades por
 e-mail (desmarcado por padrão; muda na hora), trocar a senha, baixar
 os meus dados (pede a senha; sai um `.json`), apagar a conta (pede a senha e
-explica o que fica na casa sem nome) e sair.
+explica o que fica na casa sem nome) e sair. Ao voltar à aba (foco,
+`visibilitychange`, `pageshow`), a tela reconfere a sessão: sem o cookie de
+aviso (a pessoa saiu em outra aba), larga tudo na hora, sem rede; com ele,
+pergunta ao Engine em silêncio, no máximo uma vez a cada 30 s, e só muda se a
+sessão acabou (não volta para "abrindo"; falha de rede não mexe em nada).
 
 ### Sacola e reserva
 
@@ -126,14 +181,21 @@ explica o que fica na casa sem nome) e sair.
   do recibo (`avisarEncomenda`: é o que liga o pedido à conta; espera pouco e
   nunca segura o pedido); se a conta não tinha WhatsApp, o deste pedido fica
   nela, com o aviso embaixo do campo. O corpo do pedido (`createPublicOrder`)
-  não mudou.
+  não mudou. O aviso de privacidade acima do botão diz isso para quem está
+  logado (o pedido fica ligado à conta e aparece em Minha conta; o WhatsApp fica
+  guardado nela, quando ela não tinha): não promete que os dados "vão só para a
+  loja". O link da política abre em outra aba, para não perder o que foi digitado.
 - **Reserva** (`public/menu/js/reservations-adapter.js` e `app.js`): o mesmo, em
   JS puro. `RESERVAS.account` lê o aviso, traz nome, WhatsApp e e-mail da conta
   para os campos vazios (uma leitura por visita, com prazo de 2,5 s) e avisa o
   `manageToken` **antes** de criar a reserva. Nunca rejeita: falhou, a reserva
-  sai igual, só não aparece em Minha conta. O corpo da reserva não mudou.
-- **Aviso de guarda de dados** (PLANO §5), na sacola e na reserva: só com a
-  chave da política ligada.
+  sai igual, só não aparece em Minha conta. O corpo da reserva não mudou. O
+  `app.js` não supõe que `RESERVAS.account` existe (`contaDoSite`, nos dois
+  usos): se o navegador juntar o `app.js` novo com o adaptador antigo (deploy
+  pela metade, cache), o formulário de reserva liga do mesmo jeito.
+- **Aviso de guarda de dados** de quem compra sem conta (PLANO §5), na sacola e
+  na reserva: só com a chave da política ligada (e por isso `guest_registry`,
+  no Engine, só liga depois dela).
 
 ### Laboratório
 
@@ -177,35 +239,55 @@ trilha do Engine.
 
 ### Testes
 
-- `npm run test:contas` (`scripts/testar-contas.mjs`, 88 checagens, sem rede de
-  fora): a lógica pura, o adaptador do `/menu` num `node:vm` e um build próprio
+- `npm run test:contas` (`scripts/testar-contas.mjs`, 115 checagens, sem rede de
+  fora): a lógica pura (o e-mail conferido como no Engine; o 404 do Engine em
+  `/me` vale como sem sessão e apaga o cookie de aviso), o adaptador do `/menu`
+  num `node:vm` (o 404 do Engine apaga o aviso, o do próprio site não; o
+  `app.js` não usa `RESERVAS.account` sem guarda) e um build próprio
   (`.next-teste-contas`) contra o Engine de mentira
-  (`scripts/engine-de-mentira.mjs`, que agora responde pela conta): recurso
-  desligado dá 404 e ícone travado; ligado sem rebuild, as telas aparecem; o
-  repasse leva corpo, origem, cookies, `Set-Cookie`, status e `Retry-After`; só
-  as 14 ações passam; as páginas que não são de conta não trazem `/conta-api`
-  no script inicial; os rascunhos e as marcas do laboratório não entram no
-  pacote. Leva uns 2 minutos (espera a revalidação de 60 s).
-- `testar-rotas.mjs` ganhou a seção "Conta de cliente" e aceita o header com a
-  conta ligada ou desligada, conforme o Engine do build.
-- **Resultado em 07/12/2026:** `tsc` limpo; `testar-sacola` PASS; `next build`
-  PASS; `testar-rotas` 202/202 (Engine de mentira, conta desligada e ligada);
-  `testar-contas` 88/88; `testar-blog` PASS na parte do Engine de mentira.
-  Com o Engine de staging desta trilha (`ENGINE_STAGING` e `STAGING_ENGINE`
-  apontando para ele): `testar-pedidos` 4/4 com a casa pausada e 10/10 com a
-  casa recebendo (o pedido sem conta segue igual com a migration da conta
-  aplicada). **FAIL, igual na `main` (`cbb63c1`), não é desta trilha:**
-  `testar-catalogo` 21/29 (as 8 que falham esperam Pedidos apagado no build, e
-  a `main` já tem Pedidos aceso; uma depende dos produtos do staging) e, na
-  parte opcional do `testar-blog` contra o staging, 1 checagem (o bloco da home
-  não traz a matéria que o teste escolhe, entre as matérias de teste que sobram
-  lá). Por isso o `npm test` inteiro num comando só não fecha.
+  (`scripts/engine-de-mentira.mjs`, que responde pela conta: `conta` em `off`,
+  `on` ou `erro`, o 500 só em `/account`): a conta **falhando** não barra
+  matéria nem lista nova do Blog, vale como desligada, gera uma chamada só e
+  volta sozinha passados os 15 s; recurso desligado dá 404 e ícone travado;
+  ligado sem rebuild, as telas aparecem; o repasse leva corpo, origem, cookies,
+  `Set-Cookie`, status e `Retry-After`; só as ações da lista passam, e sem a
+  política nova no ar `signup` e `signup-confirm` são 404 do site sem chegar ao
+  Engine; `/conta…` e `/conta-api` saem com `frame-ancestors 'none'` e o resto
+  do site com a regra comum; as páginas que não são de conta não trazem
+  `/conta-api` no script inicial; os rascunhos e as marcas do laboratório não
+  entram no pacote. Leva perto de 3 minutos (espera a guarda de 15 s da falha
+  e a revalidação de 60 s). O `tsconfig.json`, que o build do teste altera,
+  volta ao que era logo depois do build, no fim e se o teste for interrompido.
+- `testar-rotas.mjs` tem a seção "Conta de cliente" (os cabeçalhos, o repasse
+  com 12 ou 14 ações conforme `politicaDeContasNoAr`, o `frame-ancestors 'none'`)
+  e aceita o header com a conta ligada ou desligada, conforme o Engine do build.
+- **Resultado em 07/12/2026, depois das correções da revisão, tudo repetido no
+  código final:** `tsc` limpo; `testar-sacola` 27/27; `next build` PASS e
+  `testar-rotas` 209/209 (Engine de mentira com a conta ligada); `testar-contas`
+  115/115; `testar-blog` PASS na parte do Engine de mentira (o disjuntor da
+  conta é outro, e o de produtos e blog segue como era). Com o Engine de staging
+  desta trilha (`ENGINE_STAGING` e `STAGING_ENGINE` apontando para ele):
+  `testar-pedidos` 4/4 com a casa pausada e 10/10 com a casa recebendo.
+  **FAIL, igual na `main` (`cbb63c1`), não é desta trilha:** `testar-catalogo`
+  21/29 (as 8 que falham esperam Pedidos apagado no build, e a `main` já tem
+  Pedidos aceso; uma depende dos produtos do staging) e, na parte opcional do
+  `testar-blog` contra o staging, 1 checagem (o bloco da home não traz a matéria
+  que o teste escolhe, entre as matérias de teste que sobram lá). Por isso o
+  `npm test` inteiro num comando só não fecha.
 - **De ponta a ponta, no navegador:** `scripts/staging-checks/clientes-site.ts`,
   no repositório do Engine, abre este site (`next dev` contra o staging) e o
   menu de teste no Chrome e faz o caminho todo: criar conta com o código do
   e-mail capturado, entrar, encomenda e reserva com a conta aberta, Minha conta,
-  compra sem conta, recuperar a senha, baixar os dados e apagar a conta. 12 de
-  12 em 07/12/2026, em 1440 px e 390 px.
+  compra sem conta, recuperar a senha, baixar os dados e apagar a conta; e, da
+  revisão, Minha conta reconferindo a sessão ao voltar à aba, o recurso
+  desligado no Engine valendo como "sem sessão" (o aviso apagado na sacola, no
+  menu e em Minha conta) e o `app.js` novo do menu servido com o
+  `reservations-adapter.js` da `main` (a reserva de quem não tem conta sai, sem
+  erro de script). 15 de 15 em 07/12/2026, em 1440 px e 390 px. À parte, no
+  laboratório com dados simulados (`/conta/criar?simular=desafio`, com o script
+  da Cloudflare barrado e depois trocado por um arquivo sem `window.turnstile`):
+  a tela mostra o aviso com "Tentar de novo", baixa outra vez e não envia sem a
+  verificação.
 - O `next build` do `npm test` lê o Engine de `NEXT_PUBLIC_ENGINE_URL`. Para
   não tocar a produção, aponte para um Engine local:
   `CONTA=on node scripts/engine-de-mentira.mjs <porta>` e
@@ -215,8 +297,11 @@ trilha do Engine.
 
 - Aprovar a política nova e os termos, fechando cada "A confirmar", e então
   ligar `politicaDeContasNoAr` (os quatro passos acima).
-- Ligar o recurso Clientes da Nicolini no Engine (e, lá, o envio de e-mail e,
-  se for usar, o Turnstile). Até isso, o site no ar não muda em nada.
+- Ligar o recurso Clientes da Nicolini no Engine e, lá, o envio de e-mail e as
+  chaves do Turnstile (obrigatórias em produção). Até isso, o site no ar não
+  muda em nada.
+- Seguir a ordem das chaves manuais (acima): a política no site antes de
+  `signupOpen` e de `guest_registry` no Engine.
 - Decidir o merge na `main` (push na `main` publica) e a revisão de contexto limpo.
 
 ### Visto e não resolvido
@@ -230,6 +315,19 @@ trilha do Engine.
 - A política no ar diz que o site não pede telefone, e a sacola pede o WhatsApp
   (já era assim; PLANO §5 trata na política nova).
 - Depois de entrar, a pessoa cai em Minha conta: não há "voltar para a sacola".
+- **Sem `script-src`** nas telas da conta (revisão, achado 15): ficou adiado. Um
+  script de terceiro comprometido agiria como o cliente em `/conta-api` (ler
+  `me` e `history`, mudar o perfil); baixar os dados, trocar a senha e apagar
+  pedem a senha. Entrou só o `frame-ancestors 'none'`. Por que não entrou: uma
+  regra só em `/conta…` não cobre a ameaça (qualquer página do mesmo domínio
+  alcança `/conta-api`), e uma regra no site inteiro precisa liberar os scripts
+  embutidos do Next (`'unsafe-inline'`, ou `nonce` por resposta, que tira as
+  páginas do cache estático) e pede uma conferência de todas as telas, com o
+  `/menu`, o `pulso.js`, o YouTube e o mapa. É trabalho próprio, não um ajuste.
+- "Sair" não limpa os "Pedidos feitos neste aparelho" do `localStorage` (é da
+  sacola, anterior à conta): quem usa o mesmo navegador depois ainda os vê.
+- O `/menu` e a sacola só reconferem a sessão ao abrir; a tela que reconfere ao
+  voltar à aba é Minha conta.
 
 ## Next.js 16.4.5 — 30/11/2026
 

@@ -44,7 +44,7 @@ npm run build --workspaces=false       # next build: as páginas saem estáticas
 npm test --workspaces=false            # build + teste do contrato de endereços
 npm run test:rotas --workspaces=false  # só o teste, sobre o build que já existe
 npm run test:pedidos --workspaces=false  # sacola e pedido contra o Engine de staging (bistro-teste)
-npm run test:contas --workspaces=false   # conta de cliente: build próprio contra o Engine de mentira (uns 2 min)
+npm run test:contas --workspaces=false   # conta de cliente: build próprio contra o Engine de mentira (uns 3 min)
 npm run start --workspaces=false       # next start em 5183, para conferir o build
 ```
 
