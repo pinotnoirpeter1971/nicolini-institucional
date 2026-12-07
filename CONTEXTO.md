@@ -1,5 +1,218 @@
 # Contexto — Site da Nicolini (institucional)
 
+## Conta de cliente (Engine D-162) — 07/12/2026
+
+Login opcional do cliente no site: criar conta com e-mail e senha, confirmar o
+e-mail por código, entrar, sair, recuperar a senha e "Minha conta". **Sem conta,
+comprar e reservar seguem exatamente como eram.** O documento do produto é
+`Capilano Suite/plans/engine-clientes/PLANO.md` (P1 a P12 e §8). Fora do
+escopo: pagamento, endereço, CPF, cartão, entrega, login com Google, campanhas.
+
+- **Estado:** na branch `contas/nicolini`, fora da `main` e fora do ar (o
+  `vercel.json` desliga a prévia de `contas/**`). Conferida no laboratório com
+  dados simulados e, nos testes, com o Engine de mentira. O teste de ponta a
+  ponta contra um Engine de verdade (staging) e com e-mail de verdade **não foi
+  feito nesta trilha**: é da coordenação da entrega.
+- **Mudança sensível** (login, sessão, dados pessoais; PLANO §8): antes de ir ao
+  ar, vale a revisão de contexto limpo do `CLAUDE.md` de Developments.
+
+### Duas chaves, uma de cada dono
+
+| Chave | Onde | O que faz |
+| --- | --- | --- |
+| Recurso **Clientes** da casa | Engine (painel), sem deploy do site | Desligado (hoje): o ícone de conta do header fica travado como sempre e `/conta…` responde 404. Ligado: o ícone vira link e as telas aparecem em até 60 s |
+| `politicaDeContasNoAr` | `src/site.ts`, **passo de Pedro**, com deploy | `false` (hoje): ninguém cria conta pelo site (`/conta/criar` diz "em breve"; entrar, recuperar a senha e Minha conta valem para quem já tem conta), sacola e reserva não mostram o aviso de guarda de dados, `/politica-de-privacidade` é a de hoje, `/termos-de-uso` e o rascunho da política respondem 404 |
+
+Para ligar `politicaDeContasNoAr` (depois de Pedro e a casa aprovarem os textos
+de `src/legal/`), mude **no mesmo commit**:
+
+1. `politicaDeContasNoAr = true` em `src/site.ts`;
+2. `versaoDosTermos` (mesmo arquivo) para a data do texto aprovado: é o que o
+   cadastro registra como aceito;
+3. `customerRecordNotice: true` em `public/menu/js/engine-config.js` (o `/menu`
+   é um app estático e não lê `src/site.ts`);
+4. cada `<AConfirmar>` de `src/legal/` resolvido e retirado.
+
+O `next.config.ts` derruba o build se 1 e 3 ficarem diferentes, se sobrar
+`<AConfirmar>` ou se a versão ainda disser "rascunho". No laboratório
+(`next dev`) a chave vale como ligada (`politicaDeContasVale`), para ver tudo.
+
+**Pontos em aberto nos rascunhos** (marcados `[A confirmar: …]` na tela, com a
+tarja "RASCUNHO"): por quanto tempo a casa guarda o registro de quem compra ou
+reserva sem conta (aparece duas vezes na política), o nome do serviço que envia
+os e-mails, se o desafio contra robô (Cloudflare Turnstile) fica ligado, a
+idade mínima e a data da versão (política e termos).
+A política que está no ar hoje não foi tocada.
+
+### Rotas
+
+| Endereço | O que é |
+| --- | --- |
+| `/conta` | Minha conta. Sem sessão, leva a `/conta/entrar` |
+| `/conta/entrar` | E-mail e senha. A recusa nunca diz se o e-mail tem conta |
+| `/conta/criar` | Nome, e-mail, senha, WhatsApp (opcional), novidades (**desmarcado**), depois o código de 8 dígitos do e-mail |
+| `/conta/recuperar` | E-mail, depois código e senha nova. A resposta é a mesma com ou sem conta |
+| `/termos-de-uso` | Termos da conta. Enquanto a chave da política for `false`: 404 em produção, rascunho com tarja no laboratório |
+| `/politica-de-privacidade/rascunho` | A política nova. Só no laboratório; em produção, sempre 404 (com a chave ligada ela passa a ser `/politica-de-privacidade`) |
+| `/conta-api/<ação>` | Repasse ao Engine (abaixo). Não é página |
+
+As quatro telas são guardadas por 60 s (`revalidate = 60`), sem função por
+visita: o servidor só lê se a casa tem conta (`configDeContas` em
+`src/engine/fonte.ts`, uma leitura guardada e dividida com o header; o "não
+tem" também fica guardado). Tudo o que é da pessoa é lido pelo navegador. Ficam
+fora do `sitemap.xml`, com `noindex` e `Referrer-Policy: no-referrer`.
+
+### O repasse `/conta-api` e os cookies
+
+- Na conta o navegador **não fala com o Engine**: chama `/conta-api/<ação>`
+  neste domínio e o `next.config.ts` repassa (rewrite, regra de roteamento na
+  Vercel) para `${engineUrl}/api/v1/public/restaurants/${casaNoEngine}/account/<ação>`.
+  Só passam as 14 ações da lista (`ACOES_DA_CONTA`: `config`, `signup`,
+  `signup-confirm`, `code-resend`, `login`, `logout`, `password-forgot`,
+  `password-reset`, `password-change`, `me`, `history`, `intents`, `export`,
+  `delete`); qualquer outro endereço em `/conta-api` é 404 do site e não chega
+  ao Engine. Mudou a lista no Engine, mude aqui, em `staging/serve.mjs` e nos
+  dois testes.
+- **Sessão:** cookie `HttpOnly` que o Engine grava pela resposta repassada
+  (`__Host-conta-<casa>` em produção); o script do site não lê. O pedido de
+  código em curso (cadastro ou senha nova) também fica no Engine, preso a outro
+  cookie `HttpOnly` de 15 minutos: por isso o código só vale **neste navegador**.
+- **Aviso:** cookie legível `conta-<casa>=1`, gravado pelo Engine junto da
+  sessão. É a única coisa que o header, a sacola e o `/menu` olham
+  (`src/conta/aviso.ts`). **Quem não tem o aviso não gera nenhuma chamada a
+  `/conta-api`** fora das telas de conta, nem baixa o código da conta (a sacola
+  importa `src/engine/conta.ts` sob demanda). Se o Engine responde que não há
+  sessão, o site apaga o aviso.
+- **O que o site guarda no navegador:** nada da conta em `localStorage`. Em
+  `sessionStorage`, só a marca `nicolini:conta:codigo` (qual fluxo, quando o
+  código foi pedido e até quando vale), para a etapa do código reabrir se o
+  celular recarregar a aba na volta do aplicativo de e-mail. Senha, código e
+  token só existem no campo e no corpo da chamada; nenhum link das telas leva
+  dado na query. Ao sair ou apagar a conta, o estado em memória é zerado.
+- **Cabeçalhos:** as respostas repassadas saem do Engine com
+  `Cache-Control: private, no-store` e `Referrer-Policy: no-referrer`. A regra
+  de `/conta-api/:caminho*` no `next.config.ts` cobre o que o site responde
+  sozinho (o 404 fora da lista): no `next start`, `headers()` não se aplica à
+  resposta repassada. **Na Vercel isso não foi conferido** (sem prévia).
+- **Desafio contra robô:** o Turnstile só é carregado se o Engine mandar
+  `captchaSiteKey` (`src/conta/Desafio.tsx`); sem a chave, nenhum script de fora.
+
+### Onde está cada coisa
+
+| Caminho | O que tem |
+| --- | --- |
+| `src/engine/sdk-0.10.0/` | SDK público do Engine (cópia; não editar). Entrou no lugar do `sdk-0.9.0` |
+| `src/engine/conta.ts` | A camada única entre as telas e a conta (sempre `accountBaseUrl: '/conta-api'`, com prazo) |
+| `src/engine/simulado/conta.ts` | A conta simulada do laboratório, no formato e com os erros do SDK |
+| `src/conta/` | As telas (`TelaDeEntrar`, `TelaDeCriar`, `TelaDeRecuperar`, `MinhaConta` + `SecoesDaConta`), a etapa do código, os campos, as mensagens de recusa, `aviso.ts` e `servidor.ts` (`contaOu404`) |
+| `src/moldura/ContaNoCabecalho.tsx` | O ícone do header: "Entrar" ou, com o aviso, "Minha conta" (com o ponto). No celular o item está na gaveta |
+| `src/legal/` | Os rascunhos (`PoliticaComContas`, `TermosDaConta`) e as marcas `TarjaDeRascunho` e `AConfirmar` |
+| `src/styles/conta.css` | O CSS da área |
+| `app/(casa)/conta/…`, `app/(casa)/termos-de-uso`, `app/(casa)/politica-de-privacidade/rascunho` | As rotas |
+
+**Minha conta:** dados (nome e WhatsApp; o e-mail não muda), encomendas e
+reservas feitas **logado** (a de antes da conta não entra), novidades por
+e-mail (desmarcado por padrão; muda na hora), trocar a senha, baixar
+os meus dados (pede a senha; sai um `.json`), apagar a conta (pede a senha e
+explica o que fica na casa sem nome) e sair.
+
+### Sacola e reserva
+
+- **Sacola** (`src/sacola/PaginaDaSacola.tsx`), só para quem tem o aviso: nome e
+  WhatsApp vazios vêm da conta; **antes** de enviar, a conta é avisada do token
+  do recibo (`avisarEncomenda`: é o que liga o pedido à conta; espera pouco e
+  nunca segura o pedido); se a conta não tinha WhatsApp, o deste pedido fica
+  nela, com o aviso embaixo do campo. O corpo do pedido (`createPublicOrder`)
+  não mudou.
+- **Reserva** (`public/menu/js/reservations-adapter.js` e `app.js`): o mesmo, em
+  JS puro. `RESERVAS.account` lê o aviso, traz nome, WhatsApp e e-mail da conta
+  para os campos vazios (uma leitura por visita, com prazo de 2,5 s) e avisa o
+  `manageToken` **antes** de criar a reserva. Nunca rejeita: falhou, a reserva
+  sai igual, só não aparece em Minha conta. O corpo da reserva não mudou.
+- **Aviso de guarda de dados** (PLANO §5), na sacola e na reserva: só com a
+  chave da política ligada.
+
+### Laboratório
+
+`next dev` sem `NEXT_PUBLIC_SITE_DADOS=engine` (a entrada `nicolini-site-publico`
+e as demais de dados simulados): a conta é respondida **no próprio navegador**
+e o repasse `/conta-api` nem é registrado, então nenhum clique chega a um
+Engine. As contas simuladas ficam no `localStorage` (`nicolini:laboratorio:conta:…`).
+
+- Painel "Laboratório": "A conta (simulada neste navegador)" entra com a conta
+  de exemplo, cria uma conta nova vazia, sai e apaga tudo, e escolhe o que a
+  conta responde (normal, muitas tentativas, Engine fora).
+- As telas mostram, numa faixa do laboratório, o que o simulado aceita (o
+  código no lugar do e-mail; a conta de exemplo). Nenhum e-mail sai.
+- Pelo endereço, nas telas de conta: `?simular=desligada` (404),
+  `?simular=cadastro-fechado`, `?simular=desafio` (Turnstile com a chave pública
+  de teste da Cloudflare).
+
+### Rodar contra um Engine de staging
+
+Só com um Engine **de teste**, nunca o de produção (o padrão de
+`NEXT_PUBLIC_ENGINE_URL`). O Engine precisa ter o recurso Clientes ligado para
+a casa e aceitar a origem do site:
+
+```bash
+NEXT_PUBLIC_ENGINE_URL=http://127.0.0.1:<porta do Engine> \
+NEXT_PUBLIC_ENGINE_CASA=<casa de teste> \
+NEXT_PUBLIC_SITE_DADOS=engine \
+NEXT_PUBLIC_SITE_URL=http://localhost:<porta do site> \
+./node_modules/.bin/next dev --port <porta do site>
+```
+
+Com `NEXT_PUBLIC_SITE_DADOS=engine` o simulado sai e o repasse entra. As
+variáveis entram no cache do Next: mudou o Engine ou a casa, o `.next` antigo
+pode servir a resposta velha por até 60 s. O `/menu` servido pelo `next dev`
+usa sempre o `engine-config.js` de produção; para a reserva contra o staging,
+`node staging/serve.mjs` (repassa também `/conta-api`, com a casa pelo host).
+As entradas de `launch.json` para isso (`contas-site`, `contas-engine`) são da
+trilha do Engine.
+
+### Testes
+
+- `npm run test:contas` (`scripts/testar-contas.mjs`, 88 checagens, sem rede de
+  fora): a lógica pura, o adaptador do `/menu` num `node:vm` e um build próprio
+  (`.next-teste-contas`) contra o Engine de mentira
+  (`scripts/engine-de-mentira.mjs`, que agora responde pela conta): recurso
+  desligado dá 404 e ícone travado; ligado sem rebuild, as telas aparecem; o
+  repasse leva corpo, origem, cookies, `Set-Cookie`, status e `Retry-After`; só
+  as 14 ações passam; as páginas que não são de conta não trazem `/conta-api`
+  no script inicial; os rascunhos e as marcas do laboratório não entram no
+  pacote. Leva uns 2 minutos (espera a revalidação de 60 s).
+- `testar-rotas.mjs` ganhou a seção "Conta de cliente" e aceita o header com a
+  conta ligada ou desligada, conforme o Engine do build.
+- **Resultado em 07/12/2026:** `tsc` limpo; `testar-sacola` PASS; `next build`
+  PASS; `testar-rotas` 202/202 (Engine de mentira, conta desligada e ligada);
+  `testar-contas` 88/88; `testar-blog` PASS (parte do Engine de mentira).
+  **NOT_RUN:** `testar-catalogo` e `testar-pedidos` (pedem o Engine de staging
+  na 3280) e, por isso, o `npm test` inteiro num comando só.
+- O `next build` do `npm test` lê o Engine de `NEXT_PUBLIC_ENGINE_URL`. Para
+  não tocar a produção, aponte para um Engine local:
+  `CONTA=on node scripts/engine-de-mentira.mjs <porta>` e
+  `NEXT_PUBLIC_ENGINE_URL=http://127.0.0.1:<porta>` no build e no teste.
+
+### Depende de Pedro
+
+- Aprovar a política nova e os termos, fechando cada "A confirmar", e então
+  ligar `politicaDeContasNoAr` (os quatro passos acima).
+- Ligar o recurso Clientes da Nicolini no Engine (e, lá, o envio de e-mail e,
+  se for usar, o Turnstile). Até isso, o site no ar não muda em nada.
+- Decidir o merge na `main` (push na `main` publica) e a revisão de contexto limpo.
+
+### Visto e não resolvido
+
+- **404 com a moldura em dobro** (já era assim na `main`): um 404 nascido dentro
+  de `app/(casa)` sai com dois headers e dois rodapés, porque `app/not-found.tsx`
+  e `app/(casa)/layout.tsx` desenham a `Moldura` os dois. Aparece também em
+  `/conta…` com o recurso desligado.
+- O ícone de conta some no header curto das páginas com abertura e na barra do
+  celular, como os outros ícones (desenho que já existia); o item está na gaveta.
+- A política no ar diz que o site não pede telefone, e a sacola pede o WhatsApp
+  (já era assim; PLANO §5 trata na política nova).
+- Depois de entrar, a pessoa cai em Minha conta: não há "voltar para a sacola".
+
 ## Next.js 16.4.5 — 30/11/2026
 
 - **O que mudou:** `next` 16.4.3 → 16.4.5 (`package.json` e `package-lock.json`; só `next` e `@next/*`). Nenhum
@@ -69,7 +282,8 @@ de Pedro). Cada página mora no endereço escolhido no painel (`/eventos-privado
   (`src/capa-em-jpeg.ts`, o mesmo do `/capa/<arquivo>`); páginas no ar entram no
   `sitemap.xml`.
 - **SDK 0.9.0** em `src/engine/sdk-0.9.0` (galeria, `fetchBlogPage`,
-  `fetchBlogPages`). Testes: `testar-blog.mjs` cobre páginas (com o Engine de
+  `fetchBlogPages`; desde 07/12/2026 a cópia é a `sdk-0.10.0`, com a conta de
+  cliente). Testes: `testar-blog.mjs` cobre páginas (com o Engine de
   mentira em `scripts/engine-de-mentira.mjs`); ele e `testar-catalogo.mjs`
   repetem o `next build` uma vez quando o Next para pedindo o upgrade de
   segurança. Falhas que já existiam antes desta entrega, não destas páginas:
@@ -98,7 +312,8 @@ com centavos saem com duas casas (`R$ 119,90`). Tudo em `public/menu/js/app.js`.
   `Capilano Suite/plans/nicolini-site/` (SPEC, SPEC-SITE) autoriza blog,
   eventos, catálogo de produtos e pedido enviado pelo WhatsApp, **sem
   pagamento**, com dados e regras no Restaurants Engine. Pagamento, checkout,
-  estoque, frete e conta de cliente continuam fora.
+  estoque e frete continuam fora. A conta de cliente ganhou plano próprio em
+  06/12/2026 (`Capilano Suite/plans/engine-clientes/PLANO.md`; seção no topo).
 - **`/rustichella` fica no site** (o evento de outubro passou, mas a landing
   vira um evento dentro de "Eventos"). `/bistro/rustichella` redireciona para ela.
 - **Design do site (Etapa 2, 12/11/2026): entregue no laboratório, aguardando
@@ -221,6 +436,8 @@ com centavos saem com duas casas (`R$ 119,90`). Tudo em `public/menu/js/app.js`.
 | `/Menu`, `/MENU` (sem barra, qualquer caixa) | 308 → `/menu/` |
 | `/Menu/`, `/MENU/` (com barra, outra caixa) | 200 com o app de `public/menu` e os arquivos dele (`/MENU/css/…` por rewrite), sem redirect: um redirect para `/menu/` daria laço na Vercel |
 | qualquer página com barra final (exceto `/menu/`) | 308 → sem a barra (nenhuma página com dois endereços). Caminho que começa com `//` ou `/\` não casa: seria redirect para fora do site |
+| `/conta-api/<ação>` (as 14 ações da conta de cliente, D-162) | repassado ao Engine (`…/restaurants/<casa>/account/<ação>`), com os cookies. Fora da lista: 404 do site, sem chegar ao Engine. No laboratório com dados simulados o repasse não existe |
+| `/conta`, `/conta/entrar`, `/conta/criar`, `/conta/recuperar` | 200 com o recurso Clientes ligado no Engine para a casa; desligado, 404 (muda sozinho em até 60 s, sem deploy) |
 | `/<caminho>`, `/bistro/<caminho>` (página própria do Engine, D-157) | 200 com a página publicada (`app/(casa)/[...caminho]`, `app/bistro/[...caminho]`); fora do índice de páginas, 404 |
 | endereço inexistente | 404 de verdade (`app/not-found.tsx`); antes caía na home. Desde 29/11/2026 passa pelas rotas de página própria, e o 404 sai desenhado no navegador (corpo do HTML vazio, como em `/blog/<slug>` e `/produto/<slug>`), com status 404 |
 
@@ -283,6 +500,11 @@ encerra. Mudou um endereço, mude a tabela e o teste juntos.
 - Os módulos apagados não entram no sitemap (continua com as quatro páginas
   fixas). `/pedido` responde com `Referrer-Policy: no-referrer` (o token do
   recibo vai no `#`, que não sai do navegador, mas o cabeçalho fecha a porta).
+- Conta de cliente (07/12/2026): `/conta/…` responde com
+  `Referrer-Policy: no-referrer` e `X-Robots-Tag: noindex`, e fica fora do
+  sitemap; o que o site responde sozinho em `/conta-api/…` leva ainda
+  `Cache-Control: private, no-store` (as respostas repassadas já saem assim do
+  Engine).
 
 ### Publicação da migração
 
