@@ -66,7 +66,10 @@ createServer(async (req, res) => {
     : normalize(join(publicDir, path));
   if (!file.startsWith(publicDir) && !file.startsWith(join(root, 'staging'))) { res.writeHead(403).end(); return; }
   try {
-    const body = await readFile(file);
+    let body = await readFile(file);
+    // O config de teste aponta para o Engine de staging na porta padrão; com ENGINE_STAGING_URL em
+    // outra porta (uma worktree), as reservas vão para o mesmo Engine que recebe o resto.
+    if (path === '/menu/js/engine-config.js') body = Buffer.from(body.toString('utf8').replaceAll('http://127.0.0.1:3200', engine.origin));
     res.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
     res.end(body);
   } catch {

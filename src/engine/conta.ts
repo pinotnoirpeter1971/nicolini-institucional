@@ -59,8 +59,8 @@ export async function reenviarCodigo(): Promise<void> {
   return (await conta()).resendAccountCode(base());
 }
 
-export async function entrar(email: string, password: string): Promise<AccountData> {
-  const dados = await (await conta()).signIn({ ...base(20000), email, password });
+export async function entrar(email: string, password: string, captcha?: string): Promise<AccountData> {
+  const dados = await (await conta()).signIn({ ...base(20000), email, password, captcha });
   contaMudou();
   return dados;
 }

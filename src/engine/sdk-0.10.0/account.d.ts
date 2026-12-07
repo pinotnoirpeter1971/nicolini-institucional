@@ -14,7 +14,7 @@ import type { PublicOrderLineData, PublicOrderStatus } from "./orders.js";
 export type AccountConfigData = {
     /** A casa aceita cadastros novos agora. Fechado: quem já tem conta entra normalmente. */
     signupOpen: boolean;
-    /** A chave pública do desafio contra robô (Turnstile). `null`: sem desafio. */
+    /** A chave pública do desafio contra robô (Turnstile), pedido ao criar conta, entrar e recuperar a senha. `null`: sem desafio. */
     captchaSiteKey: string | null;
     limits: {
         passwordMin: number;
@@ -117,10 +117,11 @@ export declare function confirmSignUp(input: Base & {
 }): Promise<AccountData>;
 /** Manda outro código para o pedido em curso (cadastro ou recuperação). No máximo um por minuto. */
 export declare function resendAccountCode(input: Base): Promise<void>;
-/** Entra. Erro de e-mail ou de senha responde igual (`invalid_credentials`). */
+/** Entra. Erro de e-mail ou de senha responde igual (`invalid_credentials`). `captcha`: como em `signUp`. */
 export declare function signIn(input: Base & {
     email: string;
     password: string;
+    captcha?: string;
 }): Promise<AccountData>;
 /** Sai deste navegador. */
 export declare function signOut(input: Base): Promise<void>;

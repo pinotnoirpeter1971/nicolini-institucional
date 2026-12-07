@@ -18,7 +18,9 @@ Pré-requisito: Engine de staging no ar em `http://127.0.0.1:3200` (roteiro em
 - O rewrite `/menu-engine/api/v1/public/restaurants/<chave>` do `next.config.ts` é imitado
   pelo servidor, apontando para o Engine de staging. O servidor recusa Engine fora de
   loopback.
-- Variáveis: `PORT` (5199, a origem já autorizada no Engine) e `ENGINE_STAGING_URL`.
+- Variáveis: `PORT` (5199, a origem já autorizada no Engine) e `ENGINE_STAGING_URL`
+  (padrão `http://127.0.0.1:3200`; com outro endereço, o `engine-config.js` de teste é
+  servido apontando para ele, para as reservas irem ao mesmo Engine que o resto).
 
 ## SDK 0.2.0 e horário ao vivo (branch `claude/menu-v2`)
 

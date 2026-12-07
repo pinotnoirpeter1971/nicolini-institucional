@@ -13,6 +13,6 @@ export const metadata = metadadosDaPagina({
 });
 
 export default async function Pagina({ searchParams }: { searchParams: Endereco }) {
-  const { cadastro } = await contaOu404(searchParams);
-  return <TelaDeEntrar cadastro={cadastro} />;
+  const { cadastro, chaveDoDesafio } = await contaOu404(searchParams);
+  return <TelaDeEntrar cadastro={cadastro} chaveDoDesafio={chaveDoDesafio} />;
 }

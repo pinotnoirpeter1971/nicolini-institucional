@@ -65,9 +65,9 @@ export async function confirmSignUp(input) {
 export async function resendAccountCode(input) {
     await call(input, "code-resend", "POST", {});
 }
-/** Entra. Erro de e-mail ou de senha responde igual (`invalid_credentials`). */
+/** Entra. Erro de e-mail ou de senha responde igual (`invalid_credentials`). `captcha`: como em `signUp`. */
 export async function signIn(input) {
-    return (await call(input, "login", "POST", { email: input.email, password: input.password })).account;
+    return (await call(input, "login", "POST", { email: input.email, password: input.password, ...(input.captcha ? { captcha: input.captcha } : {}) })).account;
 }
 /** Sai deste navegador. */
 export async function signOut(input) {

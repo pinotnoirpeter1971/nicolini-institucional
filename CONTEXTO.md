@@ -96,6 +96,9 @@ fora do `sitemap.xml`, com `noindex` e `Referrer-Policy: no-referrer`.
   resposta repassada. **Na Vercel isso não foi conferido** (sem prévia).
 - **Desafio contra robô:** o Turnstile só é carregado se o Engine mandar
   `captchaSiteKey` (`src/conta/Desafio.tsx`); sem a chave, nenhum script de fora.
+  Com a chave, aparece em criar conta, em entrar e em recuperar a senha (o
+  Engine confere nos três), e a resposta vale uma vez: depois de cada envio
+  recusado a tela pede outra.
 
 ### Onde está cada coisa
 
@@ -166,7 +169,9 @@ Com `NEXT_PUBLIC_SITE_DADOS=engine` o simulado sai e o repasse entra. As
 variáveis entram no cache do Next: mudou o Engine ou a casa, o `.next` antigo
 pode servir a resposta velha por até 60 s. O `/menu` servido pelo `next dev`
 usa sempre o `engine-config.js` de produção; para a reserva contra o staging,
-`node staging/serve.mjs` (repassa também `/conta-api`, com a casa pelo host).
+`node staging/serve.mjs` (repassa também `/conta-api`, com a casa pelo host;
+com `ENGINE_STAGING_URL` em outra porta, o config do menu de teste passa a
+apontar para esse mesmo Engine).
 As entradas de `launch.json` para isso (`contas-site`, `contas-engine`) são da
 trilha do Engine.
 
@@ -185,9 +190,22 @@ trilha do Engine.
   conta ligada ou desligada, conforme o Engine do build.
 - **Resultado em 07/12/2026:** `tsc` limpo; `testar-sacola` PASS; `next build`
   PASS; `testar-rotas` 202/202 (Engine de mentira, conta desligada e ligada);
-  `testar-contas` 88/88; `testar-blog` PASS (parte do Engine de mentira).
-  **NOT_RUN:** `testar-catalogo` e `testar-pedidos` (pedem o Engine de staging
-  na 3280) e, por isso, o `npm test` inteiro num comando só.
+  `testar-contas` 88/88; `testar-blog` PASS na parte do Engine de mentira.
+  Com o Engine de staging desta trilha (`ENGINE_STAGING` e `STAGING_ENGINE`
+  apontando para ele): `testar-pedidos` 4/4 com a casa pausada e 10/10 com a
+  casa recebendo (o pedido sem conta segue igual com a migration da conta
+  aplicada). **FAIL, igual na `main` (`cbb63c1`), não é desta trilha:**
+  `testar-catalogo` 21/29 (as 8 que falham esperam Pedidos apagado no build, e
+  a `main` já tem Pedidos aceso; uma depende dos produtos do staging) e, na
+  parte opcional do `testar-blog` contra o staging, 1 checagem (o bloco da home
+  não traz a matéria que o teste escolhe, entre as matérias de teste que sobram
+  lá). Por isso o `npm test` inteiro num comando só não fecha.
+- **De ponta a ponta, no navegador:** `scripts/staging-checks/clientes-site.ts`,
+  no repositório do Engine, abre este site (`next dev` contra o staging) e o
+  menu de teste no Chrome e faz o caminho todo: criar conta com o código do
+  e-mail capturado, entrar, encomenda e reserva com a conta aberta, Minha conta,
+  compra sem conta, recuperar a senha, baixar os dados e apagar a conta. 12 de
+  12 em 07/12/2026, em 1440 px e 390 px.
 - O `next build` do `npm test` lê o Engine de `NEXT_PUBLIC_ENGINE_URL`. Para
   não tocar a produção, aponte para um Engine local:
   `CONTA=on node scripts/engine-de-mentira.mjs <porta>` e

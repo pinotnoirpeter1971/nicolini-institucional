@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 
 /*
- * O desafio contra robô (Cloudflare Turnstile). Só existe em criar conta e em
- * recuperar a senha, e só quando o Engine manda a chave pública
+ * O desafio contra robô (Cloudflare Turnstile). Só existe em criar conta, em
+ * entrar e em recuperar a senha, e só quando o Engine manda a chave pública
  * (`captchaSiteKey`): sem ela, este arquivo não é baixado e nada de fora do
  * site é carregado. A resposta vale uma vez: depois de cada envio a tela pede
  * outra (`rodada`).

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Arrow } from '../components/Icons';
@@ -11,17 +12,24 @@ import { AvisoDoLaboratorio } from './laboratorio';
 import { emailValido, recusaDe, type Recusa } from './mensagens';
 import { Quadro } from './Quadro';
 
+/* Só é baixado quando o Engine manda a chave do desafio. */
+const Desafio = dynamic(() => import('./Desafio'), { ssr: false });
+
 /*
  * Entrar (/conta/entrar). E-mail ou senha errados respondem igual
- * (`invalid_credentials`): a tela nunca diz se um e-mail tem conta.
+ * (`invalid_credentials`): a tela nunca diz se um e-mail tem conta. Com o
+ * desafio contra robô ligado no Engine, entrar também passa por ele (é o que
+ * segura quem testa senhas vazadas em massa).
  */
-export function TelaDeEntrar({ cadastro }: { cadastro: 'aberto' | 'fechado' | 'em-breve' }) {
+export function TelaDeEntrar({ cadastro, chaveDoDesafio }: { cadastro: 'aberto' | 'fechado' | 'em-breve'; chaveDoDesafio: string | null }) {
   const router = useRouter();
   const logado = useSyncExternalStore(ouvirConta, talvezLogado, () => false);
   const [pronto, setPronto] = useState(false);
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
-  const [erros, setErros] = useState<{ email?: string; senha?: string }>({});
+  const [desafio, setDesafio] = useState<string | null>(null);
+  const [rodada, setRodada] = useState(0);
+  const [erros, setErros] = useState<{ email?: string; senha?: string; desafio?: string }>({});
   const [enviando, setEnviando] = useState(false);
   const [recusa, setRecusa] = useState<Recusa | null>(null);
   const campoEmail = useRef<HTMLInputElement>(null);
@@ -40,19 +48,23 @@ export function TelaDeEntrar({ cadastro }: { cadastro: 'aberto' | 'fechado' | 'e
     const novo: typeof erros = {};
     if (!emailValido(email)) novo.email = 'Escreva o e-mail da sua conta, como nome@exemplo.com.';
     if (!senha) novo.senha = 'Escreva a sua senha.';
+    if (chaveDoDesafio && !desafio) novo.desafio = 'Espere a verificação contra robôs terminar e tente de novo.';
     setErros(novo);
     if (novo.email) campoEmail.current?.focus();
     else if (novo.senha) campoSenha.current?.focus();
-    if (novo.email || novo.senha) return;
+    if (novo.email || novo.senha || novo.desafio) return;
     setRecusa(null);
     setEnviando(true);
     try {
-      await entrar(email.trim(), senha);
+      await entrar(email.trim(), senha, desafio ?? undefined);
       setSenha('');
       router.replace('/conta');
     } catch (falha) {
       setRecusa(recusaDe(falha));
       setEnviando(false);
+      /* A resposta do desafio vale uma vez: pede outra. */
+      setDesafio(null);
+      setRodada((n) => n + 1);
       focarDepois(campoSenha);
     }
   }
@@ -101,6 +113,12 @@ export function TelaDeEntrar({ cadastro }: { cadastro: 'aberto' | 'fechado' | 'e
             )}
           </div>
           <CampoDeSenha id="entrar-senha" rotulo="Senha" valor={senha} onChange={setSenha} autoComplete="current-password" erro={erros.senha} refCampo={campoSenha} />
+          {chaveDoDesafio && (
+            <>
+              <Desafio chave={chaveDoDesafio} rodada={rodada} onResposta={setDesafio} />
+              {erros.desafio && !desafio && <p className="campo__erro">{erros.desafio}</p>}
+            </>
+          )}
         </fieldset>
 
         <button type="submit" className="botao botao--marca botao--largo conta__enviar" disabled={!pronto || enviando} aria-busy={enviando}>
