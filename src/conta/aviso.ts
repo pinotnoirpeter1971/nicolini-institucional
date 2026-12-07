@@ -7,7 +7,7 @@
  * Este arquivo é o que o header de todas as páginas carrega da conta: fica
  * pequeno de propósito (não importa a camada da conta nem as telas).
  */
-import { accountHintCookie, accountMaybeSignedIn } from '../engine/sdk-0.10.0/account.js';
+import { accountMaybeSignedIn, forgetAccountHint } from '../engine/sdk-0.10.0/account.js';
 import { casaNoEngine } from '../site';
 
 const MUDOU = 'nicolini:conta';
@@ -18,12 +18,14 @@ export const talvezLogado = () => accountMaybeSignedIn(casaNoEngine);
 export const contaMudou = () => window.dispatchEvent(new Event(MUDOU));
 
 /**
- * O Engine respondeu que não há sessão: o aviso deixa de valer. Ele mesmo apaga
- * o cookie nessa resposta; apagar aqui cobre a resposta que chegar sem isso,
- * para o header e as telas não ficarem apontando para uma sessão que não existe.
+ * O Engine respondeu que não há sessão (401), ou que a casa não tem mais a
+ * conta (404: o recurso foi desligado): o aviso deixa de valer. No 401 ele
+ * mesmo apaga o cookie na resposta; no 404 não, e é este apagar que impede o
+ * header, a sacola e o /menu de seguirem perguntando por uma sessão que não
+ * existe a cada visita.
  */
 export function esquecerAviso() {
-  if (talvezLogado()) document.cookie = `${accountHintCookie(casaNoEngine)}=; Path=/; Max-Age=0; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+  if (talvezLogado()) forgetAccountHint(casaNoEngine);
   contaMudou();
 }
 

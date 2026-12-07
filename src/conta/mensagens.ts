@@ -33,5 +33,15 @@ export function recusaDe(erro: unknown): Recusa {
   return { texto: 'Não foi possível concluir agora. Tente de novo em instantes.', motivo: null, espera: null };
 }
 
-/* A mesma conferência do Engine, só para avisar antes de enviar. */
-export const emailValido = (valor: string) => valor.trim().length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor.trim());
+/*
+ * A mesma conferência do Engine, só para avisar antes de enviar: depois de
+ * tirar os espaços das pontas, até 254 caracteres e o padrão de e-mail do zod 4
+ * (`z.email()`, zod 4.6.5), copiado de lá para a tela não aceitar o que o
+ * Engine recusa (ponto no começo ou dobrado, domínio sem letras no fim) nem o
+ * contrário. Se o Engine trocar de versão do zod, confira o padrão outra vez.
+ */
+const EMAIL = /^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$/;
+export const emailValido = (valor: string) => {
+  const email = valor.trim();
+  return email.length <= 254 && EMAIL.test(email);
+};

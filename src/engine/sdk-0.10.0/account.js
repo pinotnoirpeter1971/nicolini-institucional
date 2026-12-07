@@ -39,6 +39,13 @@ export function accountMaybeSignedIn(restaurantKey, cookies = typeof document ==
     const name = `${accountHintCookie(restaurantKey)}=`;
     return cookies.split(";").some((part) => part.trim().startsWith(name) && part.trim().slice(name.length) === "1");
 }
+/** Apaga o cookie de aviso neste navegador (o da sessão é `HttpOnly`: só o Engine o apaga). */
+export function forgetAccountHint(restaurantKey) {
+    if (typeof document === "undefined")
+        return;
+    const secure = typeof location !== "undefined" && location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${accountHintCookie(restaurantKey)}=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
+}
 /** Se a casa tem conta de cliente e se aceita cadastros. `null`: a casa não tem o recurso (404). */
 export async function fetchAccountConfig(input) {
     try {
@@ -85,13 +92,17 @@ export async function resetPassword(input) {
 export async function changePassword(input) {
     await call(input, "password-change", "POST", { current: input.current, password: input.password });
 }
-/** A conta desta sessão. `null`: não há sessão (o cookie de aviso é apagado pelo Engine). */
+/**
+ * A conta desta sessão. `null`: não há sessão (401; o Engine apaga o cookie de aviso) ou a casa
+ * não tem mais o recurso (404). No segundo caso o Engine não responde pela casa e o cookie de aviso
+ * fica: apague-o com `forgetAccountHint`, para o site parar de perguntar a cada visita.
+ */
 export async function fetchAccount(input) {
     try {
         return (await call(input, "me", "GET")).account;
     }
     catch (error) {
-        if (error instanceof RestaurantsAccountError && error.status === 401)
+        if (error instanceof RestaurantsAccountError && (error.status === 401 || error.status === 404))
             return null;
         throw error;
     }

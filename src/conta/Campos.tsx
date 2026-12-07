@@ -70,7 +70,9 @@ export function CampoDeSenha({
           aria-describedby={descricao}
           required
         />
-        <button type="button" className="campo__olho" onClick={() => setVisivel((v) => !v)} aria-pressed={visivel} aria-label={visivel ? 'Ocultar a senha' : 'Mostrar a senha'}>
+        {/* Quem diz o estado é o nome, que acompanha o texto do botão. Sem `aria-pressed`: os dois juntos se anulam
+          * no leitor de tela ("Ocultar a senha, pressionado"). */}
+        <button type="button" className="campo__olho" onClick={() => setVisivel((v) => !v)} aria-label={visivel ? 'Ocultar a senha' : 'Mostrar a senha'}>
           {visivel ? 'Ocultar' : 'Mostrar'}
         </button>
       </div>

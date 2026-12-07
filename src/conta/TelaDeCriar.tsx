@@ -259,7 +259,11 @@ export function TelaDeCriar({ cadastro, chaveDoDesafio, limites }: { cadastro: '
           {chaveDoDesafio && (
             <>
               <Desafio chave={chaveDoDesafio} rodada={rodada} onResposta={setDesafio} />
-              {erros.desafio && !desafio && <p className="campo__erro">{erros.desafio}</p>}
+              {erros.desafio && !desafio && (
+                <p className="campo__erro" role="alert">
+                  {erros.desafio}
+                </p>
+              )}
             </>
           )}
         </fieldset>

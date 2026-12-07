@@ -102,6 +102,8 @@ type Base = {
 export declare const accountHintCookie: (restaurantKey: string) => string;
 /** Lê o cookie de aviso, sem rede. `false`: não há sessão neste navegador. */
 export declare function accountMaybeSignedIn(restaurantKey: string, cookies?: string): boolean;
+/** Apaga o cookie de aviso neste navegador (o da sessão é `HttpOnly`: só o Engine o apaga). */
+export declare function forgetAccountHint(restaurantKey: string): void;
 /** Se a casa tem conta de cliente e se aceita cadastros. `null`: a casa não tem o recurso (404). */
 export declare function fetchAccountConfig(input: Base): Promise<AccountConfigData | null>;
 /**
@@ -140,7 +142,11 @@ export declare function changePassword(input: Base & {
     current: string;
     password: string;
 }): Promise<void>;
-/** A conta desta sessão. `null`: não há sessão (o cookie de aviso é apagado pelo Engine). */
+/**
+ * A conta desta sessão. `null`: não há sessão (401; o Engine apaga o cookie de aviso) ou a casa
+ * não tem mais o recurso (404). No segundo caso o Engine não responde pela casa e o cookie de aviso
+ * fica: apague-o com `forgetAccountHint`, para o site parar de perguntar a cada visita.
+ */
 export declare function fetchAccount(input: Base): Promise<AccountData | null>;
 /** Corrige o nome, o WhatsApp (`null` apaga) ou a autorização de novidades. */
 export declare function updateAccount(input: Base & {

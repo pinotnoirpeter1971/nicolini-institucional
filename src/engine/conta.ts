@@ -86,7 +86,11 @@ export async function trocarSenha(current: string, password: string): Promise<vo
   return (await conta()).changePassword({ ...base(20000), current, password });
 }
 
-/** A conta desta sessão, ou `null` (sem sessão: o Engine apaga o cookie de aviso). */
+/**
+ * A conta desta sessão, ou `null`: sem sessão (401) ou a casa sem a conta (404,
+ * o recurso desligado no Engine). Nos dois casos o cookie de aviso é apagado
+ * aqui, e quem chamou trata como "ninguém logado".
+ */
 export async function lerConta(ms?: number): Promise<AccountData | null> {
   const dados = await (await conta()).fetchAccount(base(ms));
   if (!dados) esquecerAviso();

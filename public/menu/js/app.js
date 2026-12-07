@@ -1338,9 +1338,12 @@
   }
 
   function preencherDaConta() {
-    if (contaLida || !RESERVAS.account.maybeSignedIn()) return;
+    /* `RESERVAS.account` falta se o navegador juntar este arquivo novo com o reservations-adapter.js
+     * antigo (deploy pela metade, cache): a reserva liga do mesmo jeito, só sem o preenchimento. */
+    var contaDoSite = RESERVAS.account;
+    if (contaLida || !contaDoSite || !contaDoSite.maybeSignedIn()) return;
     contaLida = true;
-    RESERVAS.account.profile().then(function (conta) {
+    contaDoSite.profile().then(function (conta) {
       if (!conta) return;
       var r = estado.reserva;
       var daConta = { nome: conta.name, telefone: telefoneDaConta(conta.phone), email: conta.email };
@@ -1412,7 +1415,7 @@
         ? '<p class="reserva__erro-global" role="alert">' + h(estado.reservas.createError) + '</p>' : '') +
       /* O aviso de guarda de dados: só com a política nova no ar (customerRecordNotice, engine-config.js). */
       (RESERVAS.customerRecordNotice
-        ? '<p class="reserva__aviso">A casa guarda o seu contato junto das reservas que você faz, para atender melhor quando você voltar. <a href="/politica-de-privacidade">Política de privacidade</a>.</p>' : '') +
+        ? '<p class="reserva__aviso">A casa guarda o seu contato junto das reservas que você faz, para atender melhor quando você voltar. <a href="/politica-de-privacidade" target="_blank" rel="noopener">Política de privacidade</a>.</p>' : '') +
       (estado.reservas.createPayload
         ? '<p class="reserva__aviso">A resposta é incerta. O link privado está no endereço desta página; guarde-o antes de recarregar. Tente novamente com os mesmos dados ou consulte o salão.</p>' : '') +
       pefixo(estado.reservas.saving ? 'Enviando…' :
@@ -2780,9 +2783,11 @@
       if (button) { button.disabled = true; button.textContent = 'Enviando…'; }
       /* Logado no site: a conta fica sabendo do token ANTES de a reserva ser criada (é o que a liga à
        * conta). Sem o cookie de aviso isto não chama nada; com ele, espera pouco e nunca segura a
-       * reserva. O corpo da reserva não muda. */
+       * reserva. O corpo da reserva não muda. Sem `RESERVAS.account` (adaptador antigo), a reserva
+       * segue sem o aviso. */
       var pedido = rs.createPayload;
-      RESERVAS.account.announce(rs.manageToken).then(function () {
+      var contaDoSite = RESERVAS.account;
+      (contaDoSite ? contaDoSite.announce(rs.manageToken) : Promise.resolve(false)).then(function () {
         return RESERVAS.create(pedido);
       }).then(function (record) {
         if (!record || !record.id || (record.status !== 'pending' && record.status !== 'confirmed')) {

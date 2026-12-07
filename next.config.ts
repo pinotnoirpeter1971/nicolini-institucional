@@ -1,7 +1,7 @@
 import type { NextConfig } from 'next';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { casaNoEngine, engineUrl, indexavel, politicaDeContasNoAr, versaoDosTermos } from './src/site';
+import { casaNoEngine, engineUrl, indexavel, politicaDeContasNoAr, politicaDeContasVale, versaoDosTermos } from './src/site';
 
 /*
  * O que era o vercel.json (Vite) vive aqui agora.
@@ -71,6 +71,17 @@ const ACOES_DA_CONTA = [
   'config', 'signup', 'signup-confirm', 'code-resend', 'login', 'logout', 'password-forgot', 'password-reset',
   'password-change', 'me', 'history', 'intents', 'export', 'delete',
 ];
+/*
+ * Sem a política nova valendo, o site não repassa o cadastro: `signup` e
+ * `signup-confirm` são 404 do próprio site, mesmo com o cadastro aberto no
+ * Engine. Esconder o formulário não basta (um pedido direto a
+ * /conta-api/signup criaria a conta sem termos nem política publicados). A
+ * chave é a mesma da tela de criar conta (`politicaDeContasVale`, src/site.ts):
+ * `politicaDeContasNoAr`, o passo de Pedro, ou o laboratório (`next dev`).
+ * Entrar, recuperar a senha e Minha conta seguem para quem já tem conta.
+ */
+const ACOES_DO_CADASTRO = ['signup', 'signup-confirm'];
+const acoesRepassadas = politicaDeContasVale ? ACOES_DA_CONTA : ACOES_DA_CONTA.filter((acao) => !ACOES_DO_CADASTRO.includes(acao));
 /* No laboratório com dados simulados (`next dev` sem NEXT_PUBLIC_SITE_DADOS=engine)
  * a conta é respondida no próprio navegador (src/engine/simulado/conta.ts) e
  * nada é repassado: /conta-api responde 404 ali, e nenhum clique do laboratório
@@ -159,7 +170,7 @@ const nextConfig: NextConfig = {
           ? []
           : [
               {
-                source: `/conta-api/:acao(${ACOES_DA_CONTA.join('|')})`,
+                source: `/conta-api/:acao(${acoesRepassadas.join('|')})`,
                 destination: `${engineUrl}/api/v1/public/restaurants/${casaNoEngine}/account/:acao`,
               },
             ]),
@@ -192,6 +203,12 @@ const nextConfig: NextConfig = {
       { key: 'Referrer-Policy', value: 'no-referrer' },
       { key: 'X-Robots-Tag', value: 'noindex' },
     ];
+    /* E ninguém a embute num quadro, nem o painel do Engine: tela de senha dentro de página alheia é
+     * o caminho do clique enganado. Vence a regra geral (a última vence na mesma chave); como ela, só
+     * em build de produção. */
+    if (emProducao) {
+      daConta.push({ key: 'Content-Security-Policy', value: "frame-ancestors 'none'" });
+    }
     return [
       { source: '/:caminho*', headers: comuns },
       /* O recibo (/pedido#<token>) não manda o endereço a ninguém (SPEC-SITE

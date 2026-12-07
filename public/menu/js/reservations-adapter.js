@@ -96,7 +96,8 @@
    * A conta não fala direto com o Engine: chama /conta-api/<ação> no próprio
    * domínio (o site repassa, next.config.ts), com o cookie da sessão
    * (credentials same-origin) e o cabeçalho X-Conta. Nada daqui lança nem segura
-   * a reserva: a espera é curta, e qualquer falha vale como "sem conta". */
+   * a reserva: a espera é curta, e qualquer falha vale como "sem conta" (o 401 e
+   * o 404 do Engine também; no 404 o aviso é apagado, ver forgetAccountHint). */
   var ACCOUNT_BASE = '/conta-api';
   var ACCOUNT_TIMEOUT_MS = 2500;
 
@@ -107,6 +108,15 @@
       var item = part.trim();
       return item.indexOf(name) === 0 && item.slice(name.length) === '1';
     });
+  }
+
+  /* A casa sem a conta (o recurso desligado no Engine) responde 404 e, diferente do 401, não apaga
+   * o cookie de aviso, que dura até um ano: apagá-lo aqui é o que impede uma chamada a /conta-api a
+   * cada visita ao menu. Só vale a resposta do Engine (JSON com `error`): o 404 do próprio site (no
+   * laboratório, que responde pela conta simulada sem repasse) não diz nada sobre a sessão. */
+  function forgetAccountHint() {
+    var secure = window.location && window.location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = 'conta-' + restaurantKey + '=; Path=/; Max-Age=0; SameSite=Lax' + secure;
   }
 
   function accountCall(action, body) {
@@ -129,6 +139,12 @@
         body: body ? JSON.stringify(body) : undefined,
         signal: controller.signal
       }).then(function (response) {
+        if (response.status === 404) {
+          return response.json().then(function (payload) {
+            if (payload && payload.error) forgetAccountHint();
+            return null;
+          });
+        }
         return response.ok ? response.json() : null;
       }).then(function (payload) {
         /* Resposta aceita sem conteúdo (o aviso do token) vale como um objeto vazio. */

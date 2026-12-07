@@ -4,20 +4,26 @@
  * mentira (scripts/engine-de-mentira.mjs) e um build de produção numa pasta
  * própria (.next-teste-contas). Nenhuma chamada sai da máquina.
  *
- *   1. A lógica pura: as frases de recusa, a leitura do cookie de aviso e a
- *      marca do código (que não guarda dado de ninguém).
+ *   1. A lógica pura: as frases de recusa, o e-mail conferido como no
+ *      Engine, a leitura do cookie de aviso (e o apagar dele quando o Engine
+ *      diz que a casa não tem mais a conta) e a marca do código (que não guarda
+ *      dado de ninguém).
  *   2. O ajudante do /menu (public/menu/js/reservations-adapter.js), rodado
  *      fora do navegador: sem o cookie de aviso, nenhuma chamada; com ele, as
- *      chamadas certas; falha e demora nunca seguram a reserva.
- *   3. Build SEM o Engine no ar, servido com a conta DESLIGADA (404 do Engine,
- *      como a casa `nicolini` hoje): /conta… responde 404, o ícone do header
- *      fica travado, os rascunhos legais não existem. Depois a conta é ligada
- *      no Engine, sem novo build, e as telas nascem sozinhas na revalidação.
- *      Com ela ligada: o repasse /conta-api (corpo, cabeçalhos, cookies e
- *      status vão e voltam; só as ações da lista passam), os cabeçalhos das
- *      telas, o sitemap e o que o visitante sem conta NÃO baixa.
+ *      chamadas certas; falha e demora nunca seguram a reserva; o 404 do
+ *      Engine apaga o aviso.
+ *   3. Build SEM o Engine no ar. Servido primeiro com a conta FALHANDO (500 só
+ *      em /account, o Blog no ar): o resto do site segue, e a conta vale como
+ *      desligada. Depois com a conta DESLIGADA (404 do Engine, como a casa
+ *      `nicolini` hoje): /conta… responde 404, o ícone do header fica travado,
+ *      os rascunhos legais não existem. Depois a conta é ligada no Engine, sem
+ *      novo build, e as telas nascem sozinhas na revalidação. Com ela ligada:
+ *      o repasse /conta-api (corpo, cabeçalhos, cookies e status vão e voltam;
+ *      só as ações da lista passam, e o cadastro só com a política nova
+ *      valendo), os cabeçalhos das telas (nenhum quadro as embute), o sitemap
+ *      e o que o visitante sem conta NÃO baixa.
  *
- *   npm run test:contas       (leva ~3 min: espera a revalidação de 60 s)
+ *   npm run test:contas       (leva ~3 min: espera a guarda de 15 s da falha e a revalidação de 60 s)
  */
 import { spawn } from 'node:child_process';
 import { request } from 'node:http';
@@ -25,19 +31,28 @@ import { register } from 'node:module';
 import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { criarEngineDeMentira } from './engine-de-mentira.mjs';
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
-/* O Next acrescenta a pasta do build ao tsconfig.json; o teste devolve o arquivo como estava. */
+/* O Next acrescenta a pasta do build ao tsconfig.json; o teste devolve o arquivo como estava: logo
+ * depois do build, no fim e também se for interrompido (Ctrl+C) no meio. */
 const tsconfig = readFileSync(join(raiz, 'tsconfig.json'), 'utf8');
+const devolverTsconfig = () => {
+  if (existsSync(join(raiz, 'tsconfig.json')) && readFileSync(join(raiz, 'tsconfig.json'), 'utf8') !== tsconfig) writeFileSync(join(raiz, 'tsconfig.json'), tsconfig);
+};
+process.on('exit', devolverTsconfig);
+for (const sinal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sinal, () => process.exit(130));
 const DIST = '.next-teste-contas';
 const CASA = 'casa-de-teste';
 const nextBin = join(raiz, 'node_modules', '.bin', 'next');
 /* A chave de Pedro (src/site.ts). O teste acompanha o valor: com `false`, cadastro "em breve" e rascunhos fora do ar. */
 const politicaNoAr = /export const politicaDeContasNoAr: boolean = true;/.test(readFileSync(join(raiz, 'src', 'site.ts'), 'utf8'));
 const ACOES = ['config', 'signup', 'signup-confirm', 'code-resend', 'login', 'logout', 'password-forgot', 'password-reset', 'password-change', 'me', 'history', 'intents', 'export', 'delete'];
+/* Sem a política nova no ar, o build de produção não repassa o cadastro (next.config.ts). */
+const DO_CADASTRO = ['signup', 'signup-confirm'];
+const REPASSADAS = politicaNoAr ? ACOES : ACOES.filter((a) => !DO_CADASTRO.includes(a));
 
 const portaLivre = () =>
   new Promise((ok, falha) => {
@@ -138,7 +153,7 @@ async function fase1() {
       }`),
   );
   const carregar = (caminho) => import(pathToFileURL(join(raiz, caminho)).href);
-  const { RestaurantsAccountError, accountHintCookie, accountMaybeSignedIn } = await carregar('src/engine/sdk-0.10.0/account.js');
+  const { RestaurantsAccountError, accountHintCookie, accountMaybeSignedIn, forgetAccountHint } = await carregar('src/engine/sdk-0.10.0/account.js');
   const { recusaDe, quantoFalta, emailValido } = await carregar('src/conta/mensagens.ts');
 
   const erro = (status, code, reason, espera = null, mensagem = 'Frase do Engine.') => new RestaurantsAccountError(mensagem, status, code, reason, espera);
@@ -153,6 +168,10 @@ async function fase1() {
   conferir('503 e falha de rede: "tente de novo", sem a frase técnica', /Tente de novo/.test(fora.texto) && fora.texto === recusaDe(new TypeError('fetch failed')).texto && !/Frase do Engine/.test(fora.texto));
   conferir('quantoFalta: segundos e minutos', quantoFalta(1) === '1 segundo' && quantoFalta(45) === '45 segundos' && quantoFalta(61) === '2 minutos');
   conferir('emailValido', emailValido(' nome@exemplo.com ') && !emailValido('nome@exemplo') && !emailValido('nome exemplo@x.com') && !emailValido(`${'a'.repeat(250)}@x.com`));
+  /* O padrão é o do Engine (z.email() do zod 4): o que ele recusa a tela avisa antes, em vez de virar um 400 genérico. */
+  const aceitos = ['nome@exemplo.com', "o'neil+loja@sub.exemplo.com.br", 'a_b-c.d@x-y.io', 'N.Sobrenome@Exemplo.COM'];
+  const recusados = ['.nome@exemplo.com', 'nome.@exemplo.com', 'no..me@exemplo.com', 'nome@exemplo.c', 'nome@exemplo.c0m', 'nome@-exemplo.com', 'nome@exemplo..com', 'nome@exemplo.com.', 'nomé@exemplo.com', 'nome@exemplo,com', 'a@b@c.com', "nome'@exemplo.com", '@exemplo.com', ''];
+  conferir('emailValido segue o padrão do Engine (ponto no começo, no fim ou dobrado; domínio sem letras no fim; acento)', aceitos.every(emailValido) && !recusados.some(emailValido), [...aceitos.filter((e) => !emailValido(e)), ...recusados.filter(emailValido)].join(' '));
 
   const aviso = accountHintCookie('nicolini');
   conferir('cookie de aviso: conta-<casa>', aviso === 'conta-nicolini');
@@ -165,6 +184,40 @@ async function fase1() {
       !accountMaybeSignedIn('nicolini', 'conta-outra=1; xconta-nicolini=1') &&
       !accountMaybeSignedIn('nicolini', 'conta-nicolini-s=1'),
   );
+
+  /* O Engine respondeu 404 em /me (a casa sem a conta, o recurso desligado): vale como sem sessão e o
+   * cookie de aviso some, senão o site perguntaria pela sessão a cada visita por até um ano. Navegador
+   * de mentira: `document.cookie` recebe o que seria gravado, `window` recebe o aviso de mudança. */
+  const { casaNoEngine } = await carregar('src/site.ts');
+  const { lerConta } = await carregar('src/engine/conta.ts');
+  const cookieDeAviso = `${accountHintCookie(casaNoEngine)}=1`;
+  const fetchDeVerdade = globalThis.fetch;
+  const avisos = [];
+  globalThis.window = { dispatchEvent: (evento) => avisos.push(evento.type) };
+  const responderMe = (status, corpo, tipo = 'application/json') => {
+    globalThis.document = { cookie: cookieDeAviso };
+    avisos.length = 0;
+    globalThis.fetch = async () => new Response(typeof corpo === 'string' ? corpo : JSON.stringify(corpo), { status, headers: { 'content-type': tipo } });
+  };
+  try {
+    globalThis.document = { cookie: cookieDeAviso };
+    forgetAccountHint(casaNoEngine);
+    conferir('apagar o cookie de aviso: mesmo nome, caminho /, vencido na hora', new RegExp(`^${accountHintCookie(casaNoEngine)}=; Path=/; Max-Age=0; SameSite=Lax`).test(document.cookie), document.cookie);
+    responderMe(404, { error: { code: 'NOT_FOUND', message: 'Não encontrado.' } });
+    const semRecurso = await lerConta();
+    conferir('404 do Engine em /me: vale como sem sessão, o cookie de aviso é apagado e quem mostra o estado é avisado', semRecurso === null && /Max-Age=0/.test(document.cookie) && !accountMaybeSignedIn(casaNoEngine) && avisos.includes('nicolini:conta'), `${semRecurso} · ${document.cookie} · ${avisos.join(' ')}`);
+    responderMe(401, { error: { code: 'UNAUTHENTICATED', reason: 'session', message: 'Entre na sua conta para continuar.' } });
+    conferir('401 em /me: sem sessão, como sempre', (await lerConta()) === null && !accountMaybeSignedIn(casaNoEngine) && avisos.includes('nicolini:conta'));
+    responderMe(500, { error: { code: 'TEMPORARY', message: 'Falha.' } });
+    const caiu = await lerConta().then(() => 'respondeu', (erro) => erro);
+    conferir('500 em /me: é falha, não "sem sessão" (o cookie de aviso fica e a tela oferece tentar de novo)', caiu instanceof RestaurantsAccountError && caiu.status === 500 && document.cookie === cookieDeAviso && avisos.length === 0, `${caiu} · ${document.cookie}`);
+    responderMe(200, { data: { account: { name: 'Pessoa de Teste', email: 'pessoa@exemplo.test', phone: null, marketing: false, createdAt: '2026-12-01T12:00:00.000Z' } } });
+    conferir('200 em /me: a conta, e o cookie de aviso fica', (await lerConta())?.email === 'pessoa@exemplo.test' && document.cookie === cookieDeAviso && avisos.length === 0);
+  } finally {
+    globalThis.fetch = fetchDeVerdade;
+    delete globalThis.document;
+    delete globalThis.window;
+  }
 
   /* A marca do código: sessionStorage de mentira, para ver o que o navegador guardaria. */
   const guardado = new Map();
@@ -184,7 +237,7 @@ async function fase1() {
 }
 
 /* ── 2. O ajudante do /menu ─────────────────────────────────────────────── */
-function adaptadorDoMenu({ cookie = '', fetch, config = {} }) {
+function adaptadorDoMenu({ cookie = '', fetch, config = {}, documento = { cookie }, protocolo = 'https:' }) {
   const codigo = readFileSync(join(raiz, 'public', 'menu', 'js', 'reservations-adapter.js'), 'utf8');
   const janela = {
     CAPILANO_ENGINE: { apiBaseUrl: 'http://engine.invalid', reservationApiBaseUrl: 'http://engine.invalid', restaurantKey: 'nicolini', ...config },
@@ -192,8 +245,9 @@ function adaptadorDoMenu({ cookie = '', fetch, config = {} }) {
     btoa,
     setTimeout,
     clearTimeout,
+    location: { protocol: protocolo },
   };
-  vm.runInContext(codigo, vm.createContext({ window: janela, document: { cookie }, fetch, AbortController, console }));
+  vm.runInContext(codigo, vm.createContext({ window: janela, document: documento, fetch, AbortController, console }));
   return janela.BISTRO_RESERVATIONS;
 }
 
@@ -243,6 +297,30 @@ async function fase2() {
   const invalido = adaptadorDoMenu({ cookie: 'conta-nicolini=1', fetch: responder({ ok: true, status: 200, json: async () => { throw new SyntaxError('não é JSON'); } }) }).account;
   conferir('resposta que não é JSON: vale como sem conta, sem lançar', (await invalido.profile()) === null && (await invalido.announce('t')) === false);
 
+  /* A casa sem a conta (o recurso desligado no Engine): o 404 do Engine apaga o cookie de aviso, e o
+   * menu para de chamar /conta-api a cada visita. O 404 do próprio site (HTML, sem repasse: o
+   * laboratório com a conta simulada) não diz nada sobre a sessão, e o aviso fica. */
+  chamadas.length = 0;
+  const pagina = { cookie: 'outro=1; conta-nicolini=1' };
+  const semRecurso = adaptadorDoMenu({ documento: pagina, fetch: responder({ ok: false, status: 404, json: async () => ({ error: { code: 'NOT_FOUND', message: 'Não encontrado.' } }) }) }).account;
+  const perfilSemRecurso = await semRecurso.profile();
+  const gravado = pagina.cookie;
+  const depois = [await semRecurso.profile(), await semRecurso.announce('t')];
+  conferir(
+    '404 do Engine (a casa sem a conta): vale como sem conta, apaga o cookie de aviso e não chama mais a rede',
+    perfilSemRecurso === null && gravado === 'conta-nicolini=; Path=/; Max-Age=0; SameSite=Lax; Secure' && semRecurso.maybeSignedIn() === false && depois[0] === null && depois[1] === false && chamadas.length === 1,
+    `${gravado} · ${chamadas.length} chamadas`,
+  );
+  const emHttp = { cookie: 'conta-nicolini=1' };
+  await adaptadorDoMenu({ documento: emHttp, protocolo: 'http:', fetch: responder({ ok: false, status: 404, json: async () => ({ error: {} }) }) }).account.profile();
+  conferir('apagar o aviso em http (laboratório): sem Secure', emHttp.cookie === 'conta-nicolini=; Path=/; Max-Age=0; SameSite=Lax', emHttp.cookie);
+  const doSite = { cookie: 'conta-nicolini=1' };
+  const semRepasse = adaptadorDoMenu({ documento: doSite, fetch: responder({ ok: false, status: 404, json: async () => { throw new SyntaxError('é a página 404 do site'); } }) }).account;
+  conferir('404 do próprio site (HTML, sem repasse): vale como sem conta, sem lançar, e o aviso fica', (await semRepasse.profile()) === null && (await semRepasse.announce('t')) === false && doSite.cookie === 'conta-nicolini=1' && semRepasse.maybeSignedIn() === true, doSite.cookie);
+  const vencida = { cookie: 'conta-nicolini=1' };
+  await adaptadorDoMenu({ documento: vencida, fetch: responder({ ok: false, status: 401, json: async () => ({ error: { reason: 'session' } }) }) }).account.profile();
+  conferir('401 não apaga nada pelo script (quem apaga é o Engine, na resposta)', vencida.cookie === 'conta-nicolini=1');
+
   /* O Engine não responde: a espera é curta e a reserva segue. */
   const lento = adaptadorDoMenu({
     cookie: 'conta-nicolini=1',
@@ -258,7 +336,14 @@ async function fase2() {
   conferir(`o /menu no ar e src/site.ts dizem o mesmo sobre a política nova (${politicaNoAr ? 'ligada' : 'desligada'})`, noAr === politicaNoAr);
   /* A reserva em si não muda: o app avisa a conta e só então cria, com o mesmo corpo de antes. */
   const app = readFileSync(join(raiz, 'public', 'menu', 'js', 'app.js'), 'utf8');
-  conferir('o /menu avisa a conta antes de criar a reserva, com o corpo de sempre', /RESERVAS\.account\.announce\(rs\.manageToken\)\.then\(function \(\) \{\s*return RESERVAS\.create\(pedido\);/.test(app));
+  conferir('o /menu avisa a conta antes de criar a reserva, com o corpo de sempre', /\(contaDoSite \? contaDoSite\.announce\(rs\.manageToken\) : Promise\.resolve\(false\)\)\.then\(function \(\) \{\s*return RESERVAS\.create\(pedido\);/.test(app));
+  /* O app.js novo com o reservations-adapter.js antigo (deploy pela metade, cache): `RESERVAS.account` não existe.
+   * Nenhum uso direto pode sobrar: o formulário de reserva tem de ligar para quem não tem conta. */
+  conferir(
+    'o /menu não quebra sem `RESERVAS.account` (adaptador antigo): os dois usos passam por uma guarda',
+    !/RESERVAS\.account\.\w/.test(app) && (app.match(/var contaDoSite = RESERVAS\.account;/g) || []).length === 2 && /if \(contaLida \|\| !contaDoSite \|\| !contaDoSite\.maybeSignedIn\(\)\) return;/.test(app),
+    (app.match(/RESERVAS\.account\.\w+/g) || []).join(' '),
+  );
 }
 
 /* ── 3. Build de produção: desligada, ligada sem novo build, o repasse ──── */
@@ -267,6 +352,7 @@ async function fase3() {
   const portaDoEngine = await portaLivre();
   const env = { NEXT_PUBLIC_ENGINE_URL: `http://127.0.0.1:${portaDoEngine}`, NEXT_PUBLIC_ENGINE_CASA: CASA };
   const build = await executar(['build'], env);
+  devolverTsconfig();
   conferir('o build passa com o Engine fora do ar', build.codigo === 0, build.saida.split('\n').slice(-15).join('\n'));
   if (build.codigo !== 0) return;
   const TELAS = ['/conta', '/conta/entrar', '/conta/criar', '/conta/recuperar'];
@@ -284,20 +370,59 @@ async function fase3() {
   for (const flags of ['', 'i']) {
     const re = new RegExp(repasse[0]?.regex ?? '$^', flags);
     const rotulo = flags ? 'sem diferença de caixa' : 'com diferença de caixa';
-    conferir(`[${rotulo}] as ${ACOES.length} ações da conta casam com o repasse`, ACOES.every((a) => re.test(`/conta-api/${a}`)), ACOES.filter((a) => !re.test(`/conta-api/${a}`)).join(' '));
+    conferir(`[${rotulo}] as ${REPASSADAS.length} ações repassadas casam com o repasse`, REPASSADAS.every((a) => re.test(`/conta-api/${a}`)), REPASSADAS.filter((a) => !re.test(`/conta-api/${a}`)).join(' '));
+    if (!politicaNoAr) conferir(`[${rotulo}] sem a política nova no ar, o cadastro (signup, signup-confirm) NÃO casa com o repasse`, DO_CADASTRO.every((a) => !re.test(`/conta-api/${a}`)), DO_CADASTRO.filter((a) => re.test(`/conta-api/${a}`)).join(' '));
     const deFora = ['/conta-api', '/conta-api/', '/conta-api/qualquer', '/conta-api/login/extra', '/conta-api/me/../config', '/conta-api/loginx', '/conta-api/xlogin', '/conta/login', '/conta-api/..%2Fadmin', '/conta-api/admin/login'];
     conferir(`[${rotulo}] nada fora da lista casa com o repasse`, deFora.every((c) => !re.test(c)), deFora.filter((c) => re.test(c)).join(' '));
   }
 
-  const engine = criarEngineDeMentira({ modo: 'off', conta: 'off' });
+  /* O Engine sobe com o Blog no ar e a conta FALHANDO: 500 só em /account/…, o resto respondendo. */
+  const engine = criarEngineDeMentira({ modo: 'on', conta: 'erro' });
   await new Promise((ok) => engine.servidor.listen(portaDoEngine, '127.0.0.1', ok));
   const site = await subir(env);
   const daConta = (acao) => engine.chamadasDaConta.filter((c) => c.acao === acao);
   try {
+    /*
+     * A leitura da configuração da conta roda em toda página (a Moldura). A falha dela não pode
+     * barrar as outras leituras do Engine: antes, ela armava a guarda de 15 s que produtos e blog
+     * dividem, e matéria nova, produto e listas caíam junto. Aqui as matérias nunca foram geradas
+     * (o build foi sem o Engine): cada uma depende de leituras sem cópia guardada.
+     */
+    console.log('\n  A conta falhando no Engine (500 só em /account): o resto do site segue');
+    const comFalhaDesde = Date.now();
+    const materiasNovas = ['massa-fresca-na-manteiga-e-sage', 'visita-a-um-produtor-em-video', 'materia-de-exemplo-1', 'materia-de-exemplo-2', 'materia-de-exemplo-3'];
+    const geradas = [];
+    for (const slug of materiasNovas) geradas.push(await site.pedir(`/blog/${slug}`));
+    conferir(
+      `${materiasNovas.length} matérias nunca geradas nascem com a conta falhando (200, com o texto do Engine)`,
+      geradas.every((r) => r.status === 200) && geradas[0].corpo.includes('Massa fresca na manteiga e sálvia') && geradas[2].corpo.includes('Matéria de exemplo 1'),
+      geradas.map((r) => r.status).join(' '),
+    );
+    conferir('as leituras do Blog chegaram ao Engine em cada uma (a falha da conta não as barrou)', materiasNovas.every((slug) => engine.chamadas.includes(`/posts/${slug}`)), engine.chamadas.join(' '));
+    /* /blog nasceu 404 no build (sem o Engine) e só se refaz na revalidação; a lista de uma categoria nunca foi gerada. */
+    const lista = await site.pedir('/blog/categoria/receita-do-mes');
+    conferir('uma lista do Blog nunca gerada também nasce (200), e o Blog segue no menu', lista.status === 200 && lista.corpo.includes('Massa fresca na manteiga e sálvia') && links(cabecalho(lista.corpo)).includes('/blog'), lista.status);
+    conferir('nessas páginas a conta vale como desligada: ícone travado, nenhum link para /conta', geradas.every((r) => travadas(r.corpo).length === 4 && !links(r.corpo).some((l) => /^\/conta(\/|$)/.test(l))), geradas.map((r) => travadas(r.corpo).length).join(' '));
+    const entrarComFalha = await site.pedir('/conta/entrar');
+    conferir('/conta/entrar → 404 com a página do site enquanto a configuração não vem (nem erro 500, nem tela pela metade)', entrarComFalha.status === 404 && entrarComFalha.corpo.includes('Página não encontrada'), entrarComFalha.status);
+    const levou = Date.now() - comFalhaDesde;
+    const tentativas = daConta('config').length;
+    conferir(
+      `a falha da conta fica guardada: ${tentativas} chamada(s) à configuração em ${Math.round(levou / 1000)} s (no máximo uma a cada 15 s), e só ela`,
+      tentativas >= 1 && tentativas <= 1 + Math.floor(levou / 15000) && engine.chamadasDaConta.every((c) => c.acao === 'config' && c.metodo === 'GET'),
+      engine.chamadasDaConta.map((c) => c.acao).join(' '),
+    );
+    /* A conta passa a responder 404 (desligada). Passada a guarda da falha, o site pergunta de novo e guarda a resposta. */
+    engine.estado.conta = 'off';
+    engine.chamadasDaConta.length = 0;
+    await dormir(16000);
+    const depoisDaGuarda = await site.pedir('/blog/materia-de-exemplo-4');
+    conferir('passada a guarda da falha (15 s), a próxima página nova pergunta de novo pela conta, uma vez', depoisDaGuarda.status === 200 && daConta('config').length === 1, `${depoisDaGuarda.status}, ${daConta('config').length} chamadas`);
+
     console.log('\n  Conta desligada no Engine (a casa sem o recurso Clientes)');
     for (const rota of TELAS) {
       const r = await site.pedir(rota);
-      conferir(`${rota} → 404 com a página do site, sem referrer e fora dos buscadores`, r.status === 404 && r.corpo.includes('Página não encontrada') && r.headers['referrer-policy'] === 'no-referrer' && r.headers['x-robots-tag'] === 'noindex', `${r.status} ${r.headers['referrer-policy']} ${r.headers['x-robots-tag']}`);
+      conferir(`${rota} → 404 com a página do site, sem referrer, fora dos buscadores e fora de quadros`, r.status === 404 && r.corpo.includes('Página não encontrada') && r.headers['referrer-policy'] === 'no-referrer' && r.headers['x-robots-tag'] === 'noindex' && r.headers['content-security-policy'] === "frame-ancestors 'none'", `${r.status} ${r.headers['referrer-policy']} ${r.headers['x-robots-tag']} ${r.headers['content-security-policy']}`);
     }
     const loja = await site.pedir('/a-loja');
     const soltas = travadas(loja.corpo).filter((m) => !m[0].includes('aria-disabled="true"'));
@@ -332,7 +457,10 @@ async function fase3() {
         r.status === 200 && !/private|no-store/.test(r.headers['cache-control'] || '') && r.headers['referrer-policy'] === 'no-referrer' && r.headers['x-robots-tag'] === 'noindex' && /<meta name="robots" content="noindex/.test(r.corpo),
         `${r.status} ${r.headers['cache-control']} ${r.headers['referrer-policy']} ${r.headers['x-robots-tag']}`,
       );
+      conferir(`${rota}: nenhum quadro a embute (frame-ancestors 'none', uma política só)`, r.headers['content-security-policy'] === "frame-ancestors 'none'", r.headers['content-security-policy']);
     }
+    const outraPagina = await site.pedir('/a-loja');
+    conferir("/a-loja segue com a regra comum de quadros (o próprio site e o painel): o 'none' da conta não vaza", /^frame-ancestors 'self' /.test(outraPagina.headers['content-security-policy'] || '') && !/'none'/.test(outraPagina.headers['content-security-policy'] || ''), outraPagina.headers['content-security-policy']);
     const formDe = (html) => (html.match(/<form\b(?![^>]*role="search")[\s\S]*?<\/form>/) || [''])[0];
     const e = formDe(paginas['/conta/entrar'].corpo);
     conferir(
@@ -400,9 +528,20 @@ async function fase3() {
     const aviso = await site.pedir('/conta-api/intents', { metodo: 'POST', headers: { ...json, cookie: sessao }, corpo: JSON.stringify({ kind: 'order', token: 'token-de-teste' }) });
     conferir('POST /conta-api/intents (o aviso da sacola) chega com o token', aviso.status === 200 && daConta('intents').at(-1)?.corpo === JSON.stringify({ kind: 'order', token: 'token-de-teste' }), aviso.status);
 
+    /* O cadastro só é repassado com a política nova valendo: sem ela, um pedido direto a /conta-api/signup
+     * (sem passar pela tela, que mostra "em breve") é 404 do próprio site e não chega ao Engine. */
+    for (const acao of DO_CADASTRO) {
+      const antesDoPedido = engine.chamadasDaConta.length;
+      const corpoDoCadastro = acao === 'signup' ? JSON.stringify({ name: 'Pessoa de Teste', email: 'nova@exemplo.test', password: 'senha-de-teste', marketing: false, termsVersion: 'teste' }) : JSON.stringify({ code: '12345678' });
+      const r = await site.pedir(`/conta-api/${acao}`, { metodo: 'POST', headers: json, corpo: corpoDoCadastro });
+      const chegaram = engine.chamadasDaConta.length - antesDoPedido;
+      if (politicaNoAr) conferir(`POST /conta-api/${acao} é repassado ao Engine (a política nova está no ar)`, chegaram === 1 && daConta(acao).at(-1)?.corpo === corpoDoCadastro, `${r.status}, ${chegaram} chamadas`);
+      else conferir(`POST /conta-api/${acao} sem a política nova no ar → 404 do site, sem guardar, e nada chega ao Engine`, r.status === 404 && chegaram === 0 && /no-store/.test(r.headers['cache-control'] || '') && !r.headers['set-cookie'], `${r.status}, ${chegaram} chamadas`);
+    }
+
     const quantas = engine.chamadasDaConta.length;
     const foraDaLista = await site.pedir('/conta-api/qualquer');
-    conferir('o 404 do próprio site em /conta-api também não se guarda, sem referrer e fora dos buscadores', foraDaLista.status === 404 && /no-store/.test(foraDaLista.headers['cache-control'] || '') && foraDaLista.headers['referrer-policy'] === 'no-referrer' && foraDaLista.headers['x-robots-tag'] === 'noindex', `${foraDaLista.status} ${foraDaLista.headers['cache-control']} ${foraDaLista.headers['referrer-policy']} ${foraDaLista.headers['x-robots-tag']}`);
+    conferir('o 404 do próprio site em /conta-api também não se guarda, sem referrer, fora dos buscadores e fora de quadros', foraDaLista.status === 404 && /no-store/.test(foraDaLista.headers['cache-control'] || '') && foraDaLista.headers['referrer-policy'] === 'no-referrer' && foraDaLista.headers['x-robots-tag'] === 'noindex' && foraDaLista.headers['content-security-policy'] === "frame-ancestors 'none'", `${foraDaLista.status} ${foraDaLista.headers['cache-control']} ${foraDaLista.headers['referrer-policy']} ${foraDaLista.headers['x-robots-tag']} ${foraDaLista.headers['content-security-policy']}`);
     for (const caminho of ['/conta-api', '/conta-api/qualquer', '/conta-api/login/extra', '/conta-api/admin/login', '/conta-api/loginx']) {
       const r = await site.pedir(caminho, { metodo: 'POST', headers: json, corpo: '{}' });
       conferir(`${caminho} não é ação da conta: o site responde sem repassar`, r.status >= 400 && r.status !== 502 && engine.chamadasDaConta.length === quantas, `${r.status}, ${engine.chamadasDaConta.length - quantas} chamadas`);
@@ -471,6 +610,6 @@ try {
   falhas++;
   console.error(erro);
 }
-writeFileSync(join(raiz, 'tsconfig.json'), tsconfig);
+devolverTsconfig();
 console.log(`\n${total - falhas}/${total} verificações passaram${falhas ? `, ${falhas} falharam` : ''}.`);
 process.exit(falhas ? 1 : 0);

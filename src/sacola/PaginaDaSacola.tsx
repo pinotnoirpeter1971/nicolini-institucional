@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { RestaurantsOrderError, type PublicOrderConfigData } from '../engine/sdk-0.10.0/index.js';
@@ -9,7 +9,7 @@ import { dinheiro } from '../engine/formato';
 import { casa } from '../data/casa';
 import { modulos } from '../menu-do-site';
 import { enderecoDaPolitica, politicaDeContasVale } from '../site';
-import { talvezLogado } from '../conta/aviso';
+import { ouvirConta, talvezLogado } from '../conta/aviso';
 import { Alerta, Arrow } from '../components/Icons';
 import { Migalhas } from '../ui/Migalhas';
 import { esvaziar, gravarObservacao, lerObservacao, substituir } from './armazem';
@@ -56,6 +56,9 @@ export function PaginaDaSacola() {
   const [falha, setFalha] = useState<Falha | null>(null);
   /* A conta desta sessão, quando há: só o que a sacola precisa saber dela. */
   const [conta, setConta] = useState<{ semTelefone: boolean } | null>(null);
+  /* O aviso de privacidade muda para quem está logado. Segue o cookie de aviso, o mesmo que decide
+   * se o pedido vai ligado à conta: se a sessão já não vale, a leitura abaixo o apaga e o texto volta. */
+  const logado = useSyncExternalStore(ouvirConta, talvezLogado, () => false);
   const campoNome = useRef<HTMLInputElement>(null);
   const campoTelefone = useRef<HTMLInputElement>(null);
   const campoNota = useRef<HTMLTextAreaElement>(null);
@@ -151,14 +154,14 @@ export function PaginaDaSacola() {
       const { idempotencyKey, token } = tentativaPara(assinatura);
       /* Logado: a conta fica sabendo do token ANTES do envio. Espera pouco e nunca segura o pedido:
        * se falhar, ele sai do mesmo jeito, só não aparece em Minha conta. O corpo do pedido não muda. */
-      const logado = talvezLogado();
-      if (logado)
+      const comConta = talvezLogado();
+      if (comConta)
         await daConta()
           .then((c) => c.avisarEncomenda(token))
           .catch(() => false);
       const recibo = await enviarPedido({ idempotencyKey, token, customerName, customerPhone, note, items: itens, expectedTotalCents: totalAntes });
       /* A conta não tinha WhatsApp: fica com o deste pedido (o aviso está ao lado do campo). Não segura o recibo. */
-      if (logado && conta?.semTelefone)
+      if (comConta && conta?.semTelefone)
         void daConta()
           .then((c) => c.corrigirConta({ phone: customerPhone }))
           .catch(() => {});
@@ -437,23 +440,34 @@ export function PaginaDaSacola() {
                       </p>
                     )}
                   </div>
-                  {politicaDeContasVale ? (
-                    /* O aviso de guarda de dados, só com a política nova valendo (`politicaDeContasNoAr`, src/site.ts). */
-                    <p className="resumo__privacidade">
-                      O nome, o WhatsApp e a observação vão para a loja atender este pedido. A casa guarda o seu contato junto dos pedidos que você faz,
-                      para atender melhor quando você voltar. <Link href={enderecoDaPolitica}>Política de privacidade</Link>.
-                    </p>
-                  ) : (
-                    <p className="resumo__privacidade">
-                      O nome, o WhatsApp e a observação vão só para a loja atender este pedido.
-                      {modulos.privacidade && (
-                        <>
-                          {' '}
-                          <Link href="/politica-de-privacidade">Política de privacidade</Link>.
-                        </>
-                      )}
-                    </p>
-                  )}
+                  {/* O aviso de privacidade diz o que acontece de fato. Logado: o pedido fica ligado à conta (e o
+                    * WhatsApp, guardado nela se ela não tinha um). Sem conta: o aviso de guarda de dados, só com a
+                    * política nova valendo (`politicaDeContasNoAr`, src/site.ts). A política abre em outra aba
+                    * para não levar embora o que já foi escrito. */}
+                  <p className="resumo__privacidade">
+                    {logado ? (
+                      <>
+                        O nome, o WhatsApp e a observação vão para a loja atender este pedido. Como você entrou na sua conta, o pedido fica ligado a
+                        ela e aparece em Minha conta{conta?.semTelefone ? ', e este WhatsApp fica guardado nela' : ''}.
+                      </>
+                    ) : politicaDeContasVale ? (
+                      <>
+                        O nome, o WhatsApp e a observação vão para a loja atender este pedido. A casa guarda o seu contato junto dos pedidos que você
+                        faz, para atender melhor quando você voltar.
+                      </>
+                    ) : (
+                      <>O nome, o WhatsApp e a observação vão só para a loja atender este pedido.</>
+                    )}
+                    {(politicaDeContasVale || modulos.privacidade) && (
+                      <>
+                        {' '}
+                        <Link href={politicaDeContasVale ? enderecoDaPolitica : '/politica-de-privacidade'} target="_blank" rel="noopener">
+                          Política de privacidade
+                        </Link>
+                        .
+                      </>
+                    )}
+                  </p>
                 </fieldset>
               )}
 

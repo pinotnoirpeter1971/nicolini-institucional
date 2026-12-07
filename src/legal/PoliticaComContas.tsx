@@ -9,8 +9,10 @@ import { AConfirmar, TarjaDeRascunho } from './Rascunho';
  * quando `politicaDeContasNoAr` (src/site.ts) virar `true`; antes disso, só no
  * laboratório, em /politica-de-privacidade/rascunho.
  *
- * O que o texto afirma tem de bater com o que o Engine faz (prazos, o que
- * apagar a conta apaga): ao mudar um, mude o outro.
+ * O que o texto afirma tem de bater com o que o Engine e as telas fazem
+ * (prazos, o que apagar a conta apaga, quais e-mails saem, em que telas o
+ * desafio contra robô carrega, o que a sacola guarda na conta, a consulta de
+ * senha vazada): ao mudar um, mude o outro.
  */
 export function PoliticaComContas({ rascunho }: { rascunho: boolean }) {
   return (
@@ -34,7 +36,10 @@ export function PoliticaComContas({ rascunho }: { rascunho: boolean }) {
         </p>
 
         <h2>A conta, que é opcional</h2>
-        <p>Para criar a conta pedimos o seu nome, um e-mail e uma senha. O WhatsApp você informa se quiser. Cada dado tem um motivo:</p>
+        <p>
+          Para criar a conta pedimos o seu nome, um e-mail e uma senha. O WhatsApp não é pedido no cadastro: ele entra depois, se você quiser. Cada
+          dado tem um motivo:
+        </p>
         <ul>
           <li>
             <b>Nome:</b> para a casa saber de quem é a encomenda ou a reserva, e para o site preencher os formulários por você.
@@ -44,9 +49,14 @@ export function PoliticaComContas({ rascunho }: { rascunho: boolean }) {
           </li>
           <li>
             <b>Senha:</b> fica guardada só como um resumo embaralhado (hash), que não permite ler a senha. Nem a casa nem a Capilano conseguem vê-la.
+            Ao criar ou trocar a senha, conferimos se ela já apareceu em vazamentos de outros sites: para isso, só os 5 primeiros caracteres de um
+            resumo dela (SHA-1) vão a um serviço de fora, o Have I Been Pwned. Esse pedaço não revela a senha nem identifica você. Se o serviço não
+            responde, a senha passa sem essa conferência.
           </li>
           <li>
-            <b>WhatsApp:</b> para a casa falar com você sobre a encomenda ou a reserva. Com ele na conta, o campo já vem preenchido.
+            <b>WhatsApp:</b> para a casa falar com você sobre a encomenda ou a reserva. Com ele na conta, o campo já vem preenchido. Você informa em
+            Minha conta; e, se a conta ainda não tem um, o da primeira encomenda que você enviar logado fica guardado nela (a sacola avisa ao lado do
+            campo). Você troca ou apaga quando quiser.
           </li>
           <li>
             <b>Encomendas e reservas feitas com você logado:</b> ficam ligadas à conta, para você reencontrá-las em Minha conta e para a casa atender
@@ -82,9 +92,10 @@ export function PoliticaComContas({ rascunho }: { rascunho: boolean }) {
 
         <h2>Os e-mails da conta</h2>
         <p>
-          São poucos e só de serviço: o código para confirmar o cadastro, o código para recuperar a senha, o aviso de que a senha foi trocada e o aviso
-          de que alguém tentou criar uma conta com um e-mail que já tem uma. Eles saem por um serviço de envio de e-mails contratado pela casa, que
-          recebe só o endereço e o texto da mensagem. <AConfirmar>o nome do serviço de envio</AConfirmar>.
+          São cinco e só de serviço: o código para confirmar o cadastro, o código para recuperar a senha, o aviso de que a senha foi trocada, o aviso
+          de que alguém tentou criar uma conta com um e-mail que já tem uma e a confirmação de que a conta foi apagada, mandada na hora em que você
+          a apaga. Eles saem por um serviço de envio de e-mails contratado pela casa, que recebe só o endereço e o texto da mensagem.{' '}
+          <AConfirmar>o nome do serviço de envio</AConfirmar>.
         </p>
 
         <h2>Cookies e o que fica no seu navegador</h2>
@@ -101,8 +112,9 @@ export function PoliticaComContas({ rascunho }: { rascunho: boolean }) {
 
         <h2>Proteção contra robôs</h2>
         <p>
-          As telas de criar conta e de recuperar a senha podem mostrar uma verificação da Cloudflare (Turnstile), que confere dados técnicos do
-          navegador para separar pessoas de robôs. Ela só é carregada nessas duas telas. <AConfirmar>se a verificação vai estar ligada</AConfirmar>.
+          As telas de criar conta, de entrar e de recuperar a senha mostram uma verificação da Cloudflare (Turnstile), que confere dados técnicos do
+          navegador para separar pessoas de robôs. Ela só é carregada nessas três telas, e é o que segura quem tenta adivinhar senhas ou criar contas
+          em massa.
         </p>
 
         <h2>Por quanto tempo guardamos</h2>
@@ -133,7 +145,9 @@ export function PoliticaComContas({ rascunho }: { rascunho: boolean }) {
         <h2>Com quem o site fala</h2>
         <p>
           As fontes e as fotos saem do próprio site. Nas matérias com vídeo, a imagem de capa pode vir do YouTube, e o player só é carregado se você
-          tocar nele, no modo sem cookies de rastreio. As páginas com mapa mostram o Google Maps. Não usamos ferramentas de anúncios.
+          tocar nele, no modo sem cookies de rastreio. As páginas com mapa mostram o Google Maps. Na conta, três serviços de fora entram em cena, cada
+          um já explicado acima: a verificação contra robôs da Cloudflare, o serviço que envia os e-mails da conta e a conferência de senha vazada.
+          Não usamos ferramentas de anúncios.
         </p>
 
         <h2>Como contamos as visitas</h2>

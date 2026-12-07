@@ -73,19 +73,24 @@ const TEMPO_LIMITE_MS = 5000;
 const sinal = () => AbortSignal.timeout(TEMPO_LIMITE_MS);
 
 /* A falha do Engine fica guardada por alguns segundos (SPEC-SITE §3.3): com ele fora do ar, página vencida ou
- * slug inventado não geram uma chamada nova a cada visita. Erro 4xx não conta (é resposta, não falha). */
+ * slug inventado não geram uma chamada nova a cada visita. Erro 4xx não conta (é resposta, não falha).
+ * Cada disjuntor guarda a própria falha: quem lê por um não é barrado pela falha de outro. */
 const FALHA_GUARDADA_MS = 15_000;
-let falhaGuardada: { erro: unknown; ate: number } | null = null;
-async function noEngine<T>(ler: () => Promise<T>): Promise<T> {
-  if (falhaGuardada && Date.now() < falhaGuardada.ate) throw falhaGuardada.erro;
-  try {
-    return await ler();
-  } catch (erro) {
-    const resposta = (erro instanceof RestaurantsPublicError || erro instanceof RestaurantsAccountError) && erro.status >= 400 && erro.status < 500;
-    if (!resposta) falhaGuardada = { erro, ate: Date.now() + FALHA_GUARDADA_MS };
-    throw erro;
-  }
+function disjuntor() {
+  let falhaGuardada: { erro: unknown; ate: number } | null = null;
+  return async function ler<T>(leitura: () => Promise<T>): Promise<T> {
+    if (falhaGuardada && Date.now() < falhaGuardada.ate) throw falhaGuardada.erro;
+    try {
+      return await leitura();
+    } catch (erro) {
+      const resposta = (erro instanceof RestaurantsPublicError || erro instanceof RestaurantsAccountError) && erro.status >= 400 && erro.status < 500;
+      if (!resposta) falhaGuardada = { erro, ate: Date.now() + FALHA_GUARDADA_MS };
+      throw erro;
+    }
+  };
 }
+/* O do conteúdo: produtos, blog e páginas. A conta tem o dela (no fim do arquivo). */
+const noEngine = disjuntor();
 
 /* No build, uma leitura que falha vale como "sem este conteúdo": o deploy não cai e a revalidação corrige. */
 async function ouVazioNoBuild<T>(ler: () => Promise<T>, vazio: T): Promise<T> {
@@ -417,17 +422,39 @@ export async function departamentosDaHome(): Promise<DepartamentoDaHome[] | null
  * mostra o ícone travado e responde 404 em /conta…, sem deploy. É a única
  * leitura da conta que o servidor do site faz (o resto é do navegador, por
  * /conta-api): guardada por 60 s e dividida por todas as páginas, como o
- * índice do Blog; o `null` também é guardado. No build sem o Engine, vale
- * como desligada e a revalidação corrige.
+ * índice do Blog; o `null` também é guardado.
+ *
+ * A conta tem o próprio disjuntor, separado do de produtos e blog: a Moldura lê
+ * esta configuração em toda página, e uma falha só dela (o Engine respondendo
+ * 5xx ou demorando só em /account/config) não pode barrar as outras leituras.
+ * E a falha nunca sobe: vale como conta desligada, por pouco tempo (os 15 s do
+ * disjuntor, sem nova chamada, mais a guarda da página), e volta sozinha. As
+ * páginas seguem no ar, só sem o ícone e sem /conta….
  */
+const naConta = disjuntor();
 const contaGuardada = unstable_cache(
-  () => noEngine(() => fetchAccountConfig({ accountBaseUrl: `${engineUrl}/api/v1/public/restaurants/${encodeURIComponent(casaNoEngine)}/account`, signal: sinal() })),
+  () => naConta(() => fetchAccountConfig({ accountBaseUrl: `${engineUrl}/api/v1/public/restaurants/${encodeURIComponent(casaNoEngine)}/account`, signal: sinal() })),
   ['conta-config', ...chaveDoCache],
   { revalidate: GUARDA_S },
 );
 
+/* Por renderização, uma leitura só: a Moldura da página e a da página 404 (que o Next desenha junto
+ * com toda página) dividem a mesma, em vez de chamarem o Engine as duas ao mesmo tempo. */
+const contaDaVez = cache(() => contaGuardada());
+
+/* Uma linha no log por falha nova (a guardada pelo disjuntor volta igual, e não repete o aviso). */
+let falhaDaContaAvisada: unknown = null;
+
 export async function configDeContas(cenario?: Cenario): Promise<AccountConfigData | null> {
   const s = await simulado();
   if (s) return s.fetchAccountConfig(cenario);
-  return noBuildSemEngine(contaGuardada);
+  try {
+    return await contaDaVez();
+  } catch (erro) {
+    if (!emBuild && erro !== falhaDaContaAvisada) {
+      falhaDaContaAvisada = erro;
+      console.error('Conta de cliente: a configuração não veio do Engine; vale como desligada por alguns segundos', erro);
+    }
+    return null;
+  }
 }

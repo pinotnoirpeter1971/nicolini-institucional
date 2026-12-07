@@ -14,7 +14,8 @@
  * As fotos apontam para FOTOS (padrão http://127.0.0.1:5184/media/blog/…).
  *
  * A conta: `estado.conta` ('off' = a casa sem o recurso Clientes, 404 em tudo,
- * como a `nicolini` hoje; 'on' = ligado), ou GET /__conta?valor=on|off. Cada
+ * como a `nicolini` hoje; 'on' = ligado; 'erro' = 500 em tudo, a conta falhando
+ * com o resto do Engine no ar), ou GET /__conta?valor=on|off|erro. Cada
  * chamada a …/account/<ação> fica em `chamadasDaConta`, com o método, os
  * cabeçalhos que importam e o corpo. As respostas são fixas, sem conta de
  * verdade: só o que o teste do repasse precisa ver ir e voltar.
@@ -144,6 +145,7 @@ export function criarEngineDeMentira({ fotos = 'http://127.0.0.1:5184', modo = '
       tipo: req.headers['content-type'] ?? null,
       corpo,
     });
+    if (estado.conta === 'erro') return recusa(500, 'TEMPORARY', null, 'Falha.');
     if (estado.conta !== 'on') return recusa(404, 'NOT_FOUND', null, 'Não encontrado.');
     const sessao = `conta-${casa}-s`;
     const aviso = `conta-${casa}`;

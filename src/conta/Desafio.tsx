@@ -16,18 +16,23 @@ type Turnstile = {
   remove(id: string): void;
 };
 
+const turnstile = () => (window as unknown as { turnstile?: Turnstile }).turnstile;
+
+/* O script só vale se trouxer `window.turnstile`: o que chega sem ele (bloqueador que troca o
+ * arquivo, resposta estranha) é falha como a de rede, e "tentar de novo" baixa outra vez. */
 let carregando: Promise<void> | null = null;
 function carregar() {
   carregando ??= new Promise<void>((pronto, falhou) => {
     const script = document.createElement('script');
-    script.src = SCRIPT;
-    script.async = true;
-    script.onload = () => pronto();
-    script.onerror = () => {
+    const desistir = () => {
       carregando = null;
       script.remove();
       falhou(new Error('desafio indisponível'));
     };
+    script.src = SCRIPT;
+    script.async = true;
+    script.onload = () => (turnstile() ? pronto() : desistir());
+    script.onerror = desistir;
     document.head.append(script);
   });
   return carregando;
@@ -43,13 +48,19 @@ export default function Desafio({ chave, rodada, onResposta }: { chave: string; 
   useEffect(() => {
     let vivo = true;
     let id: string | undefined;
-    const turnstile = () => (window as unknown as { turnstile?: Turnstile }).turnstile;
+    /* Sem resposta e com o aviso: vale para o script que não veio e para a verificação que deu erro. */
+    const falhar = () => {
+      if (!vivo) return;
+      responder.current(null);
+      setFalhou(true);
+    };
     setFalhou(false);
     responder.current(null);
     carregar()
       .then(() => {
         const t = turnstile();
-        if (!vivo || !caixa.current || !t) return;
+        if (!vivo || !caixa.current) return;
+        if (!t) return falhar();
         id = t.render(caixa.current, {
           sitekey: chave,
           language: 'pt-br',
@@ -57,10 +68,10 @@ export default function Desafio({ chave, rodada, onResposta }: { chave: string; 
           size: 'flexible',
           callback: (resposta: string) => responder.current(resposta),
           'expired-callback': () => responder.current(null),
-          'error-callback': () => responder.current(null),
+          'error-callback': falhar,
         });
       })
-      .catch(() => vivo && setFalhou(true));
+      .catch(falhar);
     return () => {
       vivo = false;
       if (id) turnstile()?.remove(id);
@@ -71,7 +82,7 @@ export default function Desafio({ chave, rodada, onResposta }: { chave: string; 
     <div className="conta__desafio">
       <div ref={caixa} />
       {falhou && (
-        <p className="campo__erro">
+        <p className="campo__erro" role="alert">
           Não foi possível carregar a verificação contra robôs.{' '}
           <button type="button" className="conta__inline" onClick={() => setTentativa((n) => n + 1)}>
             Tentar de novo

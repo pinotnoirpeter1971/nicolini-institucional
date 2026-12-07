@@ -364,22 +364,34 @@ try {
 
   /*
    * A conta de cliente (Engine D-162, 07/12/2026). Aqui, só o que não depende do
-   * Engine: os cabeçalhos das telas, o repasse no manifesto (só as ações da lista)
-   * e os textos legais fora do ar enquanto `politicaDeContasNoAr` (src/site.ts)
-   * for `false`. O resto está em testar-contas.mjs.
+   * Engine: os cabeçalhos das telas (sem referrer, fora dos buscadores e fora de
+   * quadros), o repasse no manifesto (só as ações da lista; o cadastro, só com a
+   * política nova no ar) e os textos legais fora do ar enquanto
+   * `politicaDeContasNoAr` (src/site.ts) for `false`. O resto está em
+   * testar-contas.mjs.
    */
   console.log('\nConta de cliente');
+  const politicaDeContasNoAr = /export const politicaDeContasNoAr: boolean = true;/.test(readFileSync(join(raiz, 'src', 'site.ts'), 'utf8'));
   const telaDaConta = await pedir('/conta/entrar');
   conferir(
     '/conta/entrar (no ar ou 404, conforme o Engine) sem referrer e fora dos buscadores',
     [200, 404].includes(telaDaConta.status) && telaDaConta.headers['referrer-policy'] === 'no-referrer' && telaDaConta.headers['x-robots-tag'] === 'noindex',
     `${telaDaConta.status} ${telaDaConta.headers['referrer-policy']} ${telaDaConta.headers['x-robots-tag']}`,
   );
+  /* As telas da conta não entram em quadro nenhum, nem no do painel: a regra delas vence a comum. */
+  for (const caminho of ['/conta', '/conta/entrar', '/conta/criar', '/conta/recuperar', '/conta-api/qualquer']) {
+    const r = caminho === '/conta/entrar' ? telaDaConta : await pedir(caminho);
+    conferir(`${caminho} frame-ancestors 'none' (uma política só)`, r.headers['content-security-policy'] === "frame-ancestors 'none'", r.headers['content-security-policy']);
+  }
   {
     const { rewrites } = JSON.parse(readFileSync(join(raiz, '.next', 'routes-manifest.json'), 'utf8'));
     const repasse = (Array.isArray(rewrites) ? [] : rewrites.beforeFiles).filter((r) => r.source.startsWith('/conta-api'));
-    const acoes = ['config', 'signup', 'signup-confirm', 'code-resend', 'login', 'logout', 'password-forgot', 'password-reset', 'password-change', 'me', 'history', 'intents', 'export', 'delete'];
-    const deFora = ['/conta-api', '/conta-api/', '/conta-api/qualquer', '/conta-api/login/extra', '/conta-api/loginx', '/conta-api/admin/login', '/conta/login'];
+    /* Sem a política nova no ar, o cadastro não é repassado: um pedido direto a /conta-api/signup é 404 do site. */
+    const doCadastro = ['signup', 'signup-confirm'];
+    const acoes = ['config', 'signup', 'signup-confirm', 'code-resend', 'login', 'logout', 'password-forgot', 'password-reset', 'password-change', 'me', 'history', 'intents', 'export', 'delete'].filter(
+      (a) => politicaDeContasNoAr || !doCadastro.includes(a),
+    );
+    const deFora = ['/conta-api', '/conta-api/', '/conta-api/qualquer', '/conta-api/login/extra', '/conta-api/loginx', '/conta-api/admin/login', '/conta/login', ...(politicaDeContasNoAr ? [] : doCadastro.map((a) => `/conta-api/${a}`))];
     conferir('/conta-api/<ação> tem um repasse só, para …/account/<ação> no Engine', repasse.length === 1 && /\/api\/v1\/public\/restaurants\/[^/]+\/account\/:acao$/.test(repasse[0].destination), repasse.map((r) => r.destination).join(' '));
     for (const flags of ['', 'i']) {
       const re = new RegExp(repasse[0]?.regex ?? '$^', flags);
@@ -392,7 +404,11 @@ try {
   }
   const foraDaLista = await pedir('/conta-api/qualquer');
   conferir('/conta-api/qualquer não é repassado: 404 do site, sem guardar', foraDaLista.status === 404 && /no-store/.test(foraDaLista.headers['cache-control'] || ''), `${foraDaLista.status} ${foraDaLista.headers['cache-control']}`);
-  if (!/export const politicaDeContasNoAr: boolean = true;/.test(readFileSync(join(raiz, 'src', 'site.ts'), 'utf8'))) {
+  if (!politicaDeContasNoAr) {
+    for (const acao of ['signup', 'signup-confirm']) {
+      const r = await pedir(`/conta-api/${acao}`);
+      conferir(`/conta-api/${acao} → 404 do site, sem guardar (o cadastro não é repassado sem a política nova no ar)`, r.status === 404 && /no-store/.test(r.headers['cache-control'] || '') && /<html/i.test(r.corpo), `${r.status} ${r.headers['cache-control']}`);
+    }
     for (const caminho of ['/termos-de-uso', '/politica-de-privacidade/rascunho']) {
       const r = await pedir(caminho);
       conferir(`${caminho} → 404 (texto ainda não aprovado: só no laboratório)`, r.status === 404 && !/RASCUNHO/.test(r.corpo), `veio ${r.status}`);

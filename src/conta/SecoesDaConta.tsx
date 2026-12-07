@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Arrow } from '../components/Icons';
-import { apagarConta, baixarDados, corrigirConta, trocarSenha, type AccountConfigData, type AccountData } from '../engine/conta';
+import { RestaurantsAccountError, apagarConta, baixarDados, corrigirConta, trocarSenha, type AccountConfigData, type AccountData } from '../engine/conta';
 import { mascararTelefone, telefoneValido } from '../sacola/telefone';
+import { esquecerAviso } from './aviso';
 import { CampoDeSenha, Feito, Recusado, useFocoDepois } from './Campos';
 import { AvisoDoLaboratorio } from './laboratorio';
 import { recusaDe, type Recusa } from './mensagens';
@@ -15,13 +16,16 @@ import { recusaDe, type Recusa } from './mensagens';
  */
 
 type Comum = {
-  /** A sessão acabou no meio do caminho (401): a tela limpa tudo e leva a /conta/entrar. */
+  /** A sessão acabou no meio do caminho (401), ou a casa desligou a conta (404): a tela limpa tudo e leva a /conta/entrar. */
   semSessao: () => void;
 };
 
 function tratar(falha: unknown, semSessao: () => void): Recusa | null {
   const r = recusaDe(falha);
-  if (r.motivo === 'session') {
+  /* 404: a casa não tem mais a conta. O Engine não apaga o cookie de aviso nessa resposta; a tela apaga. */
+  const semConta = falha instanceof RestaurantsAccountError && falha.status === 404;
+  if (semConta) esquecerAviso();
+  if (r.motivo === 'session' || semConta) {
     semSessao();
     return null;
   }

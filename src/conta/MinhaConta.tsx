@@ -52,6 +52,12 @@ const SITUACAO_DA_RESERVA: Record<AccountReservationData['status'], string> = {
 /* Quantas linhas cada lista mostra antes de "ver as anteriores". */
 const NA_PRIMEIRA = 4;
 
+/* Ao voltar à aba, a sessão é reconferida no Engine no máximo uma vez neste intervalo. */
+const RECONFERIR_A_CADA_MS = 30_000;
+
+/* Fora do componente: a mesma função a cada desenho, então o foco vai uma vez só (ao aparecer). */
+const focarAoAparecer = (el: HTMLElement | null) => el?.focus();
+
 export function MinhaConta({ limites }: { limites: AccountConfigData['limits'] }) {
   const router = useRouter();
   const [estado, setEstado] = useState<Estado>({ tipo: 'abrindo' });
@@ -59,6 +65,10 @@ export function MinhaConta({ limites }: { limites: AccountConfigData['limits'] }
   const [saindo, setSaindo] = useState(false);
   const [falhaAoSair, setFalhaAoSair] = useState<string | null>(null);
   const vivo = useRef(true);
+  /* O estado e a hora da última leitura, para quem decide fora do desenho (a volta à aba). */
+  const tipo = useRef(estado.tipo);
+  tipo.current = estado.tipo;
+  const conferidaEm = useRef(0);
 
   /* A sessão acabou (ou a pessoa saiu): nada da conta fica na memória da tela. */
   const semSessao = useCallback(() => {
@@ -80,6 +90,7 @@ export function MinhaConta({ limites }: { limites: AccountConfigData['limits'] }
       return;
     }
     setEstado({ tipo: 'abrindo' });
+    conferidaEm.current = Date.now();
     lerConta()
       .then((conta) => {
         if (!vivo.current) return;
@@ -97,6 +108,37 @@ export function MinhaConta({ limites }: { limites: AccountConfigData['limits'] }
       vivo.current = false;
     };
   }, [abrir]);
+
+  /*
+   * Ao voltar à aba: a pessoa pode ter saído (ou apagado a conta) em outra aba, e o nome, o e-mail
+   * e o histórico não podem ficar aqui. Sem o cookie de aviso, a tela larga tudo na hora, sem rede.
+   * Com ele, reconfere a sessão em silêncio: a tela não volta para "abrindo", e só muda se o Engine
+   * disser que a sessão acabou. Falha de rede não mexe em nada.
+   */
+  useEffect(() => {
+    const reconferir = () => {
+      if (document.visibilityState !== 'visible' || tipo.current !== 'conta') return;
+      if (!talvezLogado()) {
+        semSessao();
+        return;
+      }
+      if (Date.now() - conferidaEm.current < RECONFERIR_A_CADA_MS) return;
+      conferidaEm.current = Date.now();
+      lerConta()
+        .then((conta) => {
+          if (vivo.current && tipo.current === 'conta' && !conta) semSessao();
+        })
+        .catch(() => {});
+    };
+    document.addEventListener('visibilitychange', reconferir);
+    window.addEventListener('focus', reconferir);
+    window.addEventListener('pageshow', reconferir);
+    return () => {
+      document.removeEventListener('visibilitychange', reconferir);
+      window.removeEventListener('focus', reconferir);
+      window.removeEventListener('pageshow', reconferir);
+    };
+  }, [semSessao]);
 
   async function sairDaConta() {
     if (saindo) return;
@@ -119,7 +161,7 @@ export function MinhaConta({ limites }: { limites: AccountConfigData['limits'] }
             <span className="vazio__marca" aria-hidden="true">
               N
             </span>
-            <h1 className="conta__adeus" tabIndex={-1} ref={(el) => el?.focus()}>
+            <h1 className="conta__adeus" tabIndex={-1} ref={focarAoAparecer}>
               Conta <em>apagada.</em>
             </h1>
             <p>A sua conta foi apagada, com o seu nome e os seus contatos. A casa continua de portas abertas: comprar e reservar não pedem cadastro.</p>
