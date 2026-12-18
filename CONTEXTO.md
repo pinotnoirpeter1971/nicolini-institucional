@@ -1,6 +1,6 @@
 # Contexto — Site da Nicolini (institucional)
 
-## Conta de cliente (Engine D-162) — 07/12/2026
+## Conta de cliente (Engine D-162) — no ar desde 18/12/2026, desligada
 
 Login opcional do cliente no site: criar conta com e-mail e senha, confirmar o
 e-mail por código, entrar, sair, recuperar a senha e "Minha conta". **Sem conta,
@@ -8,11 +8,16 @@ comprar e reservar seguem exatamente como eram.** O documento do produto é
 `Capilano Suite/plans/engine-clientes/PLANO.md` (P1 a P12 e §8). Fora do
 escopo: pagamento, endereço, CPF, cartão, entrega, login com Google, campanhas.
 
-- **Estado:** na branch `contas/nicolini`, fora da `main` e fora do ar (o
-  `vercel.json` desliga a prévia de `contas/**`). Conferida no laboratório com
-  dados simulados e, nos testes, com o Engine de mentira. O teste de ponta a
-  ponta contra um Engine de verdade (staging) e com e-mail de verdade **não foi
-  feito nesta trilha**: é da coordenação da entrega.
+- **Estado (18/12/2026):** o código está na `main` e no ar (`d58161a`), com o
+  recurso Clientes **desligado** no Engine e `politicaDeContasNoAr = false`:
+  `/conta…`, `/conta-api/…` e os rascunhos legais respondem 404 e nada mudou
+  para o visitante. O ponta a ponta contra o Engine de staging passou (15 de
+  15, com o e-mail capturado em arquivo). **Falta provar** no domínio real, com
+  e-mail e desafio contra robô de verdade, antes de abrir o cadastro.
+- **Testes que falham e não são da conta:** `test:catalogo` (8 de 29) e
+  `test:blog` (1) falham igual no código anterior (`cbb63c1`); as do catálogo
+  ainda esperam Produtos e Encomendas desligados na Nicolini. Por isso
+  `npm test` para no catálogo. Falta atualizar.
 - **Mudança sensível** (login, sessão, dados pessoais; PLANO §8): a revisão de
   contexto limpo foi feita (`Capilano Suite/plans/engine-clientes/REVISAO-CONTAS.md`)
   e as correções da parte do site estão nesta branch. O que ficou de fora está
