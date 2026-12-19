@@ -42,22 +42,6 @@ a.cabecalho__conta:hover {
   margin-bottom: clamp(20px, 3vw, 36px);
 }
 
-.conta__pontos {
-  max-width: 46ch;
-  margin: clamp(28px, 4vw, 52px) 0 0;
-  padding: 0;
-  border-top: 1px solid var(--ink);
-  list-style: none;
-}
-
-.conta__pontos li {
-  padding: 14px 0;
-  border-bottom: 1px solid var(--line);
-  color: var(--ink-soft);
-  font-size: 0.95rem;
-  line-height: 1.55;
-}
-
 .conta__painel,
 .conta__secao {
   display: grid;
@@ -625,10 +609,6 @@ a.cabecalho__conta:hover {
   .conta__grade,
   .conta__duas {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .conta__pontos {
-    display: none;
   }
 
   .conta__grade {

@@ -120,6 +120,8 @@ if (politicaDeContasNoAr) {
 const nextConfig: NextConfig = {
   /* Só os testes de build trocam (scripts/testar-catalogo.mjs, testar-blog.mjs): outro build, sem pisar no .next. */
   distDir: process.env.NEXT_DIST_DIR || '.next',
+  /* Para mostrar o site a alguém (README): sem o ícone do Next no canto. Só existe no `next dev`. */
+  ...(process.env.NEXT_PUBLIC_DEMONSTRACAO === '1' ? { devIndicators: false as const } : {}),
   /* A pasta acima (Site Nicolini) tem um package.json de workspaces que não é
    * deste repositório; a raiz do projeto é esta pasta. */
   turbopack: { root: process.cwd() },

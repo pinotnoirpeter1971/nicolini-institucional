@@ -25,7 +25,7 @@ export function HospedeDaSacola() {
 
 /* Só no `next dev` com dados simulados: no build de produção a condição é `false` e o import some. */
 const PainelDoLaboratorio =
-  process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_SITE_DADOS !== 'engine' ? dynamic(() => import('../laboratorio/PainelDoLaboratorio'), { ssr: false }) : null;
+  process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_SITE_DADOS !== 'engine' && process.env.NEXT_PUBLIC_DEMONSTRACAO !== '1' ? dynamic(() => import('../laboratorio/PainelDoLaboratorio'), { ssr: false }) : null;
 
 export function HospedeDoLaboratorio() {
   return PainelDoLaboratorio ? <PainelDoLaboratorio /> : null;

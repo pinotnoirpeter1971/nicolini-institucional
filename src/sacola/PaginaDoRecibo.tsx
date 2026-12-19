@@ -209,7 +209,7 @@ export function PaginaDoRecibo() {
               Falar com a loja <Arrow direction="upRight" />
             </a>
           )}
-          {tentouAbrir && laboratorio && (
+          {tentouAbrir && laboratorio && process.env.NEXT_PUBLIC_DEMONSTRACAO !== '1' && (
             <p className="recibo__nota">Laboratório: aqui o site tentaria abrir o WhatsApp sozinho.</p>
           )}
           {!novo && zap && <p className="recibo__nota">Pode enviar de novo a qualquer momento: é a mesma mensagem.</p>}

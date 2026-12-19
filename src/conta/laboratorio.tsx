@@ -8,4 +8,4 @@ import dynamic from 'next/dynamic';
  * condição é `false` e o import some, como o painel (src/moldura/Hospedes.tsx).
  */
 export const AvisoDoLaboratorio =
-  process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_SITE_DADOS !== 'engine' ? dynamic(() => import('../laboratorio/AvisoDaConta'), { ssr: false }) : null;
+  process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_SITE_DADOS !== 'engine' && process.env.NEXT_PUBLIC_DEMONSTRACAO !== '1' ? dynamic(() => import('../laboratorio/AvisoDaConta'), { ssr: false }) : null;
