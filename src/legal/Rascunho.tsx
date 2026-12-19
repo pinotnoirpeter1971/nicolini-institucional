@@ -12,9 +12,11 @@ import type { ReactNode } from 'react';
  * chega ao ar.
  */
 export function TarjaDeRascunho() {
+  /* Mostrando o site a alguém (NEXT_PUBLIC_DEMONSTRACAO, README): sem a tarja. */
+  if (process.env.NEXT_PUBLIC_DEMONSTRACAO === '1') return null;
   return (
     <p className="rascunho" role="note">
-      <b>RASCUNHO — não publicado.</b> Texto à espera da aprovação de Pedro e da casa. Só aparece no laboratório e não vale como política nem como termo.
+      <b>RASCUNHO — não publicado.</b> Texto em aprovação: ainda não vale como política nem como termo.
     </p>
   );
 }

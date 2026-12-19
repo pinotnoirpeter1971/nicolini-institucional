@@ -12,7 +12,7 @@ import { laboratorio, politicaDeContasNoAr } from '../../../../src/site';
  */
 export const metadata = metadadosDaPagina({
   caminho: '/politica-de-privacidade/rascunho',
-  titulo: 'Política de privacidade (rascunho)',
+  titulo: 'Política de privacidade',
   descricao: 'Rascunho da política de privacidade com a conta de cliente. Não publicado.',
   privada: true,
 });

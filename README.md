@@ -87,5 +87,5 @@ Todas têm padrão no código; nenhuma é obrigatória.
 | `NEXT_PUBLIC_SITE_INDEXAVEL` | ligada | Chave única de indexação. `false` ou `0` põe `noindex` em tudo; o `robots.txt` nunca bloqueia. Só aceita ausente, `true`, `1`, `false`, `0`: outro valor derruba o build |
 | `NEXT_PUBLIC_ENGINE_URL` | `https://gestao.capilanocreative.com` | Destino dos repasses `/menu-engine/...` e `/conta-api/...` e das leituras do Blog, Produtos e Pedidos |
 | `NEXT_PUBLIC_SITE_DADOS` | ausente | Só no `next dev`: `engine` troca os dados simulados do laboratório pelo Engine de `NEXT_PUBLIC_ENGINE_URL` (use um de staging) |
-| `NEXT_PUBLIC_DEMONSTRACAO` | ausente | Só no `next dev`: `1` esconde as marcas do laboratório (o botão, as faixas das telas de conta e o ícone do Next), para mostrar o site a alguém. Os dados continuam simulados |
+| `NEXT_PUBLIC_DEMONSTRACAO` | ausente | Só no `next dev`: `1` esconde as marcas do laboratório (o botão, as faixas das telas de conta, a tarja de rascunho e o ícone do Next), para mostrar o site a alguém. Os dados continuam simulados |
 | `NEXT_PUBLIC_ENGINE_CASA` | `nicolini` | Chave da casa no Engine (a mesma do `/menu`) |
